@@ -1,0 +1,45 @@
+# SignShop - REAL SMP
+# Database is separate from LuckPerms tables.
+database:
+  host: 127.0.0.1
+  port: 3306
+  name: realsmp
+  username: realsmp
+  password: "CHANGE_ME"
+  pool-size: 10
+  use-ssl: false
+
+shops:
+  # One sign and one shop per chest / double chest.
+  one-shop-per-container: true
+  # No cooldown by default. Only an administrator may configure a cooldown.
+  # 0 = disabled; positive values are seconds.
+  cooldown:
+    enabled: false
+    seconds: 0
+    scope: PLAYER_PER_SHOP
+  price:
+    minimum: 1
+    maximum: 1000000
+  # Owner limit is determined only by LuckPerms permission signshop.limit.<number>
+  # Highest matching numeric permission wins. signshop.limit.unlimited disables the cap.
+  default-limit: 3
+  display:
+    out-of-stock-on-sign: false
+    floating-item-label: true
+    floating-label-show-stock: false
+  purchase:
+    # Items that do not fit in buyer inventory are dropped at buyer's location.
+    drop-overflow: true
+    # Only the buyer receives a purchase confirmation.
+    notify-buyer: true
+    notify-owner: false
+    notify-coowners: false
+  protection:
+    block-explosions: true
+    hoppers-use-vanilla-behavior: true
+    # Admin permission bypasses shop restrictions, including container access and breaking.
+    admin-full-bypass: true
+
+messages:
+  prefix: "<gradient:#ff55cc:#ffffff>[SignShop]</gradient> "

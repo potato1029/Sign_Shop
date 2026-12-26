@@ -1,0 +1,18 @@
+name: SignShop
+version: 0.1.0-SNAPSHOT
+main: ir.realsmp.signshop.SignShopPlugin
+api-version: '1.21.11'
+author: REAL SMP
+description: Physical chest sign shops with Diamond Economy integration.
+commands:
+  sign:
+    description: SignShop management commands
+    usage: /sign shop <create|price|item|amount|addmember|removemember|addcoowner|removecoowner|info|delete|transfer>
+    aliases: [signshop]
+permissions:
+  signshop.admin:
+    description: Full access to every shop, including opening, editing and breaking shop containers.
+    default: op
+  signshop.limit.*:
+    description: Permission-based shop limits. Use signshop.limit.<number> or signshop.limit.unlimited.
+    default: false
