@@ -32,23 +32,46 @@ sign:
 hologram:
   enabled: true
   max-distance: 10.0
-  # Display entity view range multiplier. Player distance is separately limited above.
   view-range: 1.0
-  item-scale: 0.65
-  # Fixed direction: 0 = south, 90 = west, 180 = north, 270 = east.
   fixed-yaw: 0.0
-  item-height: 1.15
-  price-height: 1.95
-  price-color: "&b"
-  price-format: "{price} $ per {amount}"
-  # Actual 3D item model is shown; no item-name text is used.
+  # Item hologram is independent from the price text.
+  item:
+    enabled: true
+    height: 1.15
+    scale: 0.65
+    display-transform: FIXED
+  # /ss hologram off only hides this price text; the 3D item remains visible.
+  price:
+    enabled: true
+    height: 1.65
+    color: "<gradient:#ff55cc:#ffffff>"
+    format: "{price} $ per {amount}"
+    shadow: true
+    see-through: false
+
+# History shown by /ss admin history <player> [page].
+history:
+  page-size: 8
+  # Older records created before item snapshots were added show the material name only.
+
+# Sign line formatting and vanilla dye/glow interaction.
+# Text supports legacy & color codes. Chat messages support legacy codes and MiniMessage tags.
+
 
 # Editable messages used by the new management commands.
 messages:
   prefix: "&d[SignShop] &f"
   reload-success: "&aSignShop configuration reloaded."
   hologram-enabled: "&aHologram enabled for this shop."
-  hologram-disabled: "&cHologram disabled for this shop."
+  hologram-disabled: "&cPrice hologram disabled. Item hologram is still visible."
+  history:
+    header: "<dark_gray><strikethrough>----------------------------------------</strikethrough></dark_gray>\n<gradient:#ff55cc:#ffffff><bold>REAL SMP</bold></gradient> <gray>»</gray> <white>تاریخچه بازیکن <yellow>{player}</yellow></white> <dark_gray>[صفحه {page}/{pages}]</dark_gray>"
+    entry: "<dark_gray>#{id}</dark_gray> <white>{action}</white> <yellow>{item} x{quantity}</yellow> <gold>{price} الماس</gold> <gray>|</gray> <aqua>{buyer}</aqua> <gray>→</gray> <light_purple>{seller}</light_purple> <dark_gray>{date}</dark_gray>"
+    footer: "<gray>صفحه {page}/{pages} • مجموع {total} تراکنش</gray>"
+    previous: "صفحه قبل"
+    next: "صفحه بعد"
+    empty:
+      - "<yellow>هیچ تراکنشی برای این بازیکن ثبت نشده است.</yellow>"
   sign-dyed: "&aSign text color changed."
   sign-glow-changed: "&aSign glow updated."
 
