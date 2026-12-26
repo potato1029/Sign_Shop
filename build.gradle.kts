@@ -1,4 +1,4 @@
-```kotlin
+
 plugins {
     java
     id("com.gradleup.shadow") version "9.2.2"
@@ -26,7 +26,6 @@ tasks.withType<JavaCompile>().configureEach {
     options.release.set(21)
 }
 
-// Disable normal JAR to prevent collision with Shadow JAR
 tasks.jar {
     enabled = false
 }
@@ -39,4 +38,3 @@ tasks.shadowJar {
 tasks.build {
     dependsOn(tasks.shadowJar)
 }
-```
