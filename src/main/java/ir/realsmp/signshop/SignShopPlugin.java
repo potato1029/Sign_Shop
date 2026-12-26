@@ -77,6 +77,7 @@ public final class SignShopPlugin extends JavaPlugin implements Listener, Comman
     }
 
     private void loadShops() throws SQLException {
+        Map<Long,Boolean> hologramSettings=new HashMap<>();
         try(PreparedStatement hp=db.prepareStatement("SELECT shop_id,enabled FROM signshop_holograms_v1");ResultSet hr=hp.executeQuery()){while(hr.next())hologramSettings.put(hr.getLong(1),hr.getBoolean(2));}
         try (PreparedStatement ps=db.prepareStatement("SELECT * FROM signshop_shops_v2"); ResultSet rs=ps.executeQuery()) {
             while(rs.next()) {
