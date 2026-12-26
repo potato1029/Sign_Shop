@@ -294,6 +294,7 @@ public final class SignShopPlugin extends JavaPlugin implements Listener, Comman
                 color(getConfig().getString("sign.owner-format","&f{owner}").replace("{owner}",s.ownerName)),
                 color(getConfig().getString("sign.item-format","&e{item} x{amount}").replace("{item}",s.item.getType().name()).replace("{amount}",String.valueOf(s.amount))),
                 color(getConfig().getString("sign.price-color","&b"))+getConfig().getString("sign.price-format","{price} Diamonds").replace("{price}",String.valueOf(s.price)).replace("{amount}",String.valueOf(s.amount))};
+        if(s.signDyeColor!=null)for(int i=0;i<lines.length;i++)lines[i]=ChatColor.stripColor(lines[i]);
         boolean changed=false;for(int i=0;i<4;i++)if(!Objects.equals(sign.getLine(i),lines[i])){sign.setLine(i,lines[i]);changed=true;}
         SignSide front=sign.getSide(Side.FRONT);
         DyeColor desiredColor=s.signDyeColor==null?DyeColor.BLACK:DyeColor.valueOf(s.signDyeColor);
@@ -424,11 +425,12 @@ public final class SignShopPlugin extends JavaPlugin implements Listener, Comman
         else return false;
         if(dye!=null&&!getConfig().getBoolean("sign.customization.allow-dye",true))return false;
         if(glowChange&&!getConfig().getBoolean("sign.customization.allow-glow-ink",true))return false;
+        String previousColor=shop.signDyeColor;boolean previousGlow=shop.signGlowing;
         if(dye!=null)shop.signDyeColor=dye.name();else shop.signGlowing=glowing;
         try(PreparedStatement ps=db.prepareStatement("INSERT INTO signshop_sign_style_v1(shop_id,dye_color,glowing) VALUES(?,?,?) ON DUPLICATE KEY UPDATE dye_color=VALUES(dye_color),glowing=VALUES(glowing)")){
             ps.setLong(1,shop.id);ps.setString(2,shop.signDyeColor);ps.setBoolean(3,shop.signGlowing);ps.executeUpdate();
         }catch(SQLException ex){
-            if(dye!=null)shop.signDyeColor=null;else shop.signGlowing=!glowing;
+            shop.signDyeColor=previousColor;shop.signGlowing=previousGlow;
             msg(player,"Could not save sign appearance.");getLogger().warning("Could not save sign style: "+ex.getMessage());return true;
         }
         if(!player.getGameMode().equals(GameMode.CREATIVE)){
