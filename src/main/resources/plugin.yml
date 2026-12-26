@@ -8,11 +8,11 @@ softdepend: [Vault]
 commands:
   sign_shop:
     description: REAL SMP SignShop commands
-    usage: /sign_shop
+    usage: /ss
     aliases: [ss, signshop]
 permissions:
   signshop.admin:
-    description: Full SignShop administrative access.
+    description: Full SignShop administrative access, including config reload and shop management.
     default: false
   signshop.limit.unlimited:
     description: Unlimited shop creation.
