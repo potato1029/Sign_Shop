@@ -6,8 +6,6 @@ import org.bukkit.block.Container;
 import org.bukkit.block.Sign;
 import org.bukkit.block.Chest;
 import org.bukkit.block.BlockFace;
-import org.bukkit.block.sign.Side;
-import org.bukkit.block.sign.SignSide;
 import org.bukkit.command.*;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.TextDisplay;
@@ -51,7 +49,6 @@ public final class SignShopPlugin extends JavaPlugin implements Listener, Comman
                 s.executeUpdate("CREATE TABLE IF NOT EXISTS signshop_roles_v2 (shop_id BIGINT NOT NULL, player_uuid VARCHAR(36) NOT NULL, player_name VARCHAR(16) NOT NULL, role_name VARCHAR(16) NOT NULL, PRIMARY KEY(shop_id,player_uuid))");
                 s.executeUpdate("CREATE TABLE IF NOT EXISTS signshop_transactions_v2 (id BIGINT PRIMARY KEY AUTO_INCREMENT, shop_id BIGINT NOT NULL, buyer_uuid VARCHAR(36) NOT NULL, buyer_name VARCHAR(16) NOT NULL, owner_uuid VARCHAR(36) NOT NULL, owner_name VARCHAR(16) NOT NULL, item_type VARCHAR(80) NOT NULL, quantity INT NOT NULL, price BIGINT NOT NULL, created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP, INDEX(owner_uuid), INDEX(buyer_uuid))");
                 s.executeUpdate("CREATE TABLE IF NOT EXISTS signshop_holograms_v1 (shop_id BIGINT PRIMARY KEY, enabled TINYINT(1) NOT NULL DEFAULT 1)");
-                s.executeUpdate("CREATE TABLE IF NOT EXISTS signshop_sign_style_v1 (shop_id BIGINT PRIMARY KEY, dye_color VARCHAR(32) NULL, glowing TINYINT(1) NOT NULL DEFAULT 0)");
             }
             loadShops();
         } catch (Exception e) {
@@ -80,10 +77,7 @@ public final class SignShopPlugin extends JavaPlugin implements Listener, Comman
     }
 
     private void loadShops() throws SQLException {
-        Map<Long,Boolean> hologramSettings=new HashMap<>();
-        Map<Long,String> signColors=new HashMap<>();Map<Long,Boolean> signGlows=new HashMap<>();
         try(PreparedStatement hp=db.prepareStatement("SELECT shop_id,enabled FROM signshop_holograms_v1");ResultSet hr=hp.executeQuery()){while(hr.next())hologramSettings.put(hr.getLong(1),hr.getBoolean(2));}
-        try(PreparedStatement sp=db.prepareStatement("SELECT shop_id,dye_color,glowing FROM signshop_sign_style_v1");ResultSet sr=sp.executeQuery()){while(sr.next()){signColors.put(sr.getLong(1),sr.getString(2));signGlows.put(sr.getLong(1),sr.getBoolean(3));}}
         try (PreparedStatement ps=db.prepareStatement("SELECT * FROM signshop_shops_v2"); ResultSet rs=ps.executeQuery()) {
             while(rs.next()) {
                 Shop s = new Shop(rs.getLong("id"),rs.getString("shop_key"),rs.getString("sign_key"),rs.getString("world_name"),
@@ -91,7 +85,6 @@ public final class SignShopPlugin extends JavaPlugin implements Listener, Comman
                         UUID.fromString(rs.getString("owner_uuid")),rs.getString("owner_name"),decodeItem(rs.getString("item_data")),
                         rs.getInt("amount"),rs.getLong("price"));
                 s.hologramEnabled=hologramSettings.getOrDefault(s.id,true);
-                s.signDyeColor=signColors.get(s.id);s.signGlowing=signGlows.getOrDefault(s.id,false);
                 shops.put(s.signKey,s);
                 Bukkit.getScheduler().runTask(this,()->refreshVisuals(s));
             }
@@ -501,7 +494,6 @@ public final class SignShopPlugin extends JavaPlugin implements Listener, Comman
 
     private static final class Shop {
         boolean hologramEnabled=true;
-        String signDyeColor=null;boolean signGlowing=false;
         final long id; final String containerKey,signKey,world; final int sx,sy,sz,cx,cy,cz;
         UUID owner; String ownerName; ItemStack item; int amount; long price;
         Shop(long id,String containerKey,String signKey,String world,int sx,int sy,int sz,int cx,int cy,int cz,UUID owner,String ownerName,ItemStack item,int amount,long price){
