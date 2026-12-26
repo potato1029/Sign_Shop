@@ -12,6 +12,7 @@ import org.bukkit.entity.TextDisplay;
 import org.bukkit.entity.ItemDisplay;
 import org.bukkit.entity.Display;
 import org.bukkit.util.Vector;
+import org.bukkit.util.Transformation;
 import org.bukkit.FluidCollisionMode;
 import org.bukkit.event.*;
 import org.bukkit.event.block.*;
@@ -305,12 +306,14 @@ public final class SignShopPlugin extends JavaPlugin implements Listener, Comman
     private void refreshSign(Shop s) {
         Location l=loc(s,true);if(l==null||!(l.getBlock().getState() instanceof Sign sign))return;
         boolean stock=hasStock(s);
-        // Keep sign text unformatted so vanilla dye items control its native text color.
-        String[] lines={ChatColor.stripColor(color(getConfig().getString(stock?"sign.available-text":"sign.unavailable-text",stock?"AVAILABLE":"OUT OF STOCK"))),
-                ChatColor.stripColor(color(getConfig().getString("sign.owner-format","{owner}").replace("{owner}",s.ownerName))),
-                ChatColor.stripColor(color(getConfig().getString("sign.item-format","{item} x{amount}").replace("{item}",s.item.getType().name()).replace("{amount}",String.valueOf(s.amount)))),
-                ChatColor.stripColor(color(getConfig().getString("sign.price-format","{price} Diamonds").replace("{price}",String.valueOf(s.price)).replace("{amount}",String.valueOf(s.amount))))};
-        boolean changed=false;for(int i=0;i<4;i++)if(!Objects.equals(sign.getLine(i),lines[i])){sign.setLine(i,lines[i]);changed=true;}
+        // Keep the original configured colors, but don't overwrite a color applied
+        // by Minecraft's vanilla dye interaction unless the line's text itself changes.
+        String[] lines={color(getConfig().getString(stock?"sign.available-text":"sign.unavailable-text",stock?"&aAVAILABLE":"&cOUT OF STOCK")),
+                color(getConfig().getString("sign.owner-format","&f{owner}").replace("{owner}",s.ownerName)),
+                color(getConfig().getString("sign.item-format","&e{item} x{amount}").replace("{item}",s.item.getType().name()).replace("{amount}",String.valueOf(s.amount))),
+                color(getConfig().getString("sign.price-color","&b"))+color(getConfig().getString("sign.price-format","{price} Diamonds").replace("{price}",String.valueOf(s.price)).replace("{amount}",String.valueOf(s.amount)))};
+        boolean changed=false;
+        for(int i=0;i<4;i++)if(!Objects.equals(ChatColor.stripColor(sign.getLine(i)),ChatColor.stripColor(lines[i]))){sign.setLine(i,lines[i]);changed=true;}
         if(changed)sign.update(true,false);
     }
     private void refreshHologram(Shop s){
@@ -328,10 +331,15 @@ public final class SignShopPlugin extends JavaPlugin implements Listener, Comman
             d.getPersistentDataContainer().set(idKey,org.bukkit.persistence.PersistentDataType.LONG,s.id);
             d.getPersistentDataContainer().set(typeKey,org.bukkit.persistence.PersistentDataType.STRING,"item");
             d.setItemStack(s.item.clone());d.setItemDisplayTransform(ItemDisplay.ItemDisplayTransform.FIXED);
+            float itemScale=(float)getConfig().getDouble("hologram.item-scale",0.65);
+            d.setTransformation(new Transformation(new org.joml.Vector3f(),new org.joml.Quaternionf(),new org.joml.Vector3f(itemScale,itemScale,itemScale),new org.joml.Quaternionf()));
             d.setBillboard(Display.Billboard.FIXED);d.setRotation((float)getConfig().getDouble("hologram.fixed-yaw",0.0),0f);d.setViewRange((float)getConfig().getDouble("hologram.view-range",1.0));
             d.setPersistent(true);d.setInvulnerable(true);d.setGravity(false);d.setVisibleByDefault(false);
         });
-        else {itemDisplay.setItemStack(s.item.clone());itemDisplay.setRotation((float)getConfig().getDouble("hologram.fixed-yaw",0.0),0f);if(itemDisplay.getLocation().distanceSquared(itemAt)>0.01)itemDisplay.teleport(itemAt);}
+        else {itemDisplay.setItemStack(s.item.clone());
+            float itemScale=(float)getConfig().getDouble("hologram.item-scale",0.65);
+            itemDisplay.setTransformation(new Transformation(new org.joml.Vector3f(),new org.joml.Quaternionf(),new org.joml.Vector3f(itemScale,itemScale,itemScale),new org.joml.Quaternionf()));
+            itemDisplay.setRotation((float)getConfig().getDouble("hologram.fixed-yaw",0.0),0f);if(itemDisplay.getLocation().distanceSquared(itemAt)>0.01)itemDisplay.teleport(itemAt);}
         if(priceDisplay==null)priceDisplay=world.spawn(priceAt,TextDisplay.class,d->{
             d.getPersistentDataContainer().set(idKey,org.bukkit.persistence.PersistentDataType.LONG,s.id);
             d.getPersistentDataContainer().set(typeKey,org.bukkit.persistence.PersistentDataType.STRING,"price");
