@@ -6,6 +6,7 @@ import org.bukkit.block.Container;
 import org.bukkit.block.Sign;
 import org.bukkit.block.Chest;
 import org.bukkit.block.BlockFace;
+import org.bukkit.block.sign.Side;
 import org.bukkit.command.*;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.TextDisplay;
@@ -30,6 +31,8 @@ import java.sql.*;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 public final class SignShopPlugin extends JavaPlugin implements Listener, CommandExecutor {
     private Connection db;
@@ -140,11 +143,51 @@ public final class SignShopPlugin extends JavaPlugin implements Listener, Comman
 
     private void help(Player p) { sendConfiguredLines(p,"messages.help"); }
     private void adminHelp(Player p) { sendConfiguredLines(p,"messages.admin-help"); }
+    /**
+     * Supports Adventure MiniMessage plus Minecraft legacy and hex color syntax:
+     * &a / §a, &#RRGGBB, §#RRGGBB, &x&F&F&5&5&C&C and §x§F§F§5§5&C&C.
+     */
     private Component messageComponent(String raw) {
         String input = raw == null ? "" : raw;
-        String[][] codes = {{"0","black"},{"1","dark_blue"},{"2","dark_green"},{"3","dark_aqua"},{"4","dark_red"},{"5","dark_purple"},{"6","gold"},{"7","gray"},{"8","dark_gray"},{"9","blue"},{"a","green"},{"b","aqua"},{"c","red"},{"d","light_purple"},{"e","yellow"},{"f","white"},{"k","obfuscated"},{"l","bold"},{"m","strikethrough"},{"n","underlined"},{"o","italic"},{"r","reset"}};
-        for (String[] code : codes) { input=input.replaceAll("(?i)&"+code[0]+"(?![0-9a-f])","<"+code[1]+">"); input=input.replaceAll("(?i)§"+code[0]+"(?![0-9a-f])","<"+code[1]+">"); }
-        try { return MiniMessage.miniMessage().deserialize(input); } catch(Exception ex) { return Component.text(ChatColor.stripColor(ChatColor.translateAlternateColorCodes('&',raw==null?"":raw))); }
+        Pattern expandedHex = Pattern.compile("(?i)[&§]x(?:[&§][0-9a-f]){6}");
+        Matcher expanded = expandedHex.matcher(input);
+        StringBuffer expandedOut = new StringBuffer();
+        while (expanded.find()) {
+            String hex = expanded.group().replaceAll("(?i)[&§x]", "");
+            expanded.appendReplacement(expandedOut, Matcher.quoteReplacement("<#" + hex + ">"));
+        }
+        expanded.appendTail(expandedOut);
+        input = expandedOut.toString();
+
+        Pattern compactHex = Pattern.compile("(?i)[&§]#([0-9a-f]{6})");
+        Matcher compact = compactHex.matcher(input);
+        StringBuffer compactOut = new StringBuffer();
+        while (compact.find()) compact.appendReplacement(compactOut, Matcher.quoteReplacement("<#" + compact.group(1) + ">"));
+        compact.appendTail(compactOut);
+        input = compactOut.toString();
+
+        Map<Character,String> legacy = Map.ofEntries(
+                Map.entry('0',"black"), Map.entry('1',"dark_blue"), Map.entry('2',"dark_green"),
+                Map.entry('3',"dark_aqua"), Map.entry('4',"dark_red"), Map.entry('5',"dark_purple"),
+                Map.entry('6',"gold"), Map.entry('7',"gray"), Map.entry('8',"dark_gray"),
+                Map.entry('9',"blue"), Map.entry('a',"green"), Map.entry('b',"aqua"),
+                Map.entry('c',"red"), Map.entry('d',"light_purple"), Map.entry('e',"yellow"),
+                Map.entry('f',"white"), Map.entry('k',"obfuscated"), Map.entry('l',"bold"),
+                Map.entry('m',"strikethrough"), Map.entry('n',"underlined"), Map.entry('o',"italic"),
+                Map.entry('r',"reset"));
+        Matcher codes = Pattern.compile("(?i)[&§]([0-9a-fk-or])").matcher(input);
+        StringBuffer legacyOut = new StringBuffer();
+        while (codes.find()) {
+            String tag = legacy.get(Character.toLowerCase(codes.group(1).charAt(0)));
+            codes.appendReplacement(legacyOut, Matcher.quoteReplacement("<" + tag + ">"));
+        }
+        codes.appendTail(legacyOut);
+        try {
+            return MiniMessage.miniMessage().deserialize(legacyOut.toString());
+        } catch (Exception ex) {
+            getLogger().warning("Invalid MiniMessage format in config or item name: " + ex.getMessage());
+            return Component.text(raw == null ? "" : raw);
+        }
     }
     private void msg(CommandSender p,String s){p.sendMessage(messageComponent(getConfig().getString("messages.prefix","&d[SignShop] &f")+s));}
     private void sendConfiguredLines(Player p,String path){for(String line:getConfig().getStringList(path))msg(p,line);}
@@ -212,7 +255,7 @@ public final class SignShopPlugin extends JavaPlugin implements Listener, Comman
         Map<String,String> values=new LinkedHashMap<>();
         values.put("{owner}",s.ownerName);values.put("{item}",itemName);values.put("{type}",prettyKey(s.item.getType().name()));
         values.put("{stock}",String.valueOf(stock));values.put("{amount}",String.valueOf(s.amount));values.put("{price}",String.valueOf(s.price));
-        values.put("{price_each}",String.format(Locale.US,"%.2f",(double)s.price/s.amount));values.put("{enchants}",enchants);
+        values.put("{enchants}",enchants);
         values.put("{shop_id}",String.valueOf(s.id));values.put("{role}",role(s,p.getUniqueId()));
         for(String line:getConfig().getStringList("messages.shop-info"))p.sendMessage(messageComponent(replacePlaceholders(line,values)));
     }
@@ -311,7 +354,7 @@ public final class SignShopPlugin extends JavaPlugin implements Listener, Comman
         int count=0;for(ItemStack it:c.getInventory().getContents())if(it!=null&&it.isSimilar(s.item))count+=it.getAmount();
         return count>=s.amount;
     }
-    private String color(String value){return ChatColor.translateAlternateColorCodes('&',value==null?"":value);}
+    private String color(String value){return value==null?"":value;}
     private String itemDisplayName(Shop s){
         ItemMeta meta=s.item.getItemMeta();
         if(meta!=null&&meta.hasDisplayName())return meta.getDisplayName();
@@ -346,12 +389,16 @@ public final class SignShopPlugin extends JavaPlugin implements Listener, Comman
         boolean stock=hasStock(s);
         // Keep the original configured colors, but don't overwrite a color applied
         // by Minecraft's vanilla dye interaction unless the line's text itself changes.
-        String[] lines={color(getConfig().getString(stock?"sign.available-text":"sign.unavailable-text",stock?"&aAVAILABLE":"&cOUT OF STOCK")),
-                color(getConfig().getString("sign.owner-format","&f{owner}").replace("{owner}",s.ownerName)),
-                color(getConfig().getString("sign.item-format","&e{item} x{amount}").replace("{item}",s.item.getType().name()).replace("{amount}",String.valueOf(s.amount))),
-                color(getConfig().getString("sign.price-color","&b"))+color(getConfig().getString("sign.price-format","{price} Diamonds").replace("{price}",String.valueOf(s.price)).replace("{amount}",String.valueOf(s.amount)))};
+        String[] lines={color(getConfig().getString(stock?"sign.available-text":"sign.unavailable-text",stock?"<green><bold>AVAILABLE</bold></green>":"<red><bold>OUT OF STOCK</bold></red>")),
+                color(getConfig().getString("sign.owner-format","<white>{owner}</white>").replace("{owner}",s.ownerName)),
+                color(getConfig().getString("sign.item-format","<aqua>{item}</aqua> <gray>x{amount}</gray>").replace("{item}",itemDisplayName(s)).replace("{amount}",String.valueOf(s.amount))),
+                color(getConfig().getString("sign.price-color","<gold>"))+color(getConfig().getString("sign.price-format","<bold>{price} Diamonds</bold>").replace("{price}",String.valueOf(s.price)).replace("{amount}",String.valueOf(s.amount)))};
+        var front=sign.getSide(Side.FRONT);
         boolean changed=false;
-        for(int i=0;i<4;i++)if(!Objects.equals(ChatColor.stripColor(sign.getLine(i)),ChatColor.stripColor(lines[i]))){sign.setLine(i,lines[i]);changed=true;}
+        for(int i=0;i<4;i++){
+            Component parsed=messageComponent(lines[i]);
+            if(!front.line(i).equals(parsed)){front.line(i,parsed);changed=true;}
+        }
         if(changed)sign.update(true,false);
     }
     private void refreshHologram(Shop s){
