@@ -6,6 +6,8 @@ import org.bukkit.block.Container;
 import org.bukkit.block.Sign;
 import org.bukkit.block.Chest;
 import org.bukkit.block.BlockFace;
+import org.bukkit.block.sign.Side;
+import org.bukkit.block.sign.SignSide;
 import org.bukkit.command.*;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.TextDisplay;
@@ -49,6 +51,7 @@ public final class SignShopPlugin extends JavaPlugin implements Listener, Comman
                 s.executeUpdate("CREATE TABLE IF NOT EXISTS signshop_roles_v2 (shop_id BIGINT NOT NULL, player_uuid VARCHAR(36) NOT NULL, player_name VARCHAR(16) NOT NULL, role_name VARCHAR(16) NOT NULL, PRIMARY KEY(shop_id,player_uuid))");
                 s.executeUpdate("CREATE TABLE IF NOT EXISTS signshop_transactions_v2 (id BIGINT PRIMARY KEY AUTO_INCREMENT, shop_id BIGINT NOT NULL, buyer_uuid VARCHAR(36) NOT NULL, buyer_name VARCHAR(16) NOT NULL, owner_uuid VARCHAR(36) NOT NULL, owner_name VARCHAR(16) NOT NULL, item_type VARCHAR(80) NOT NULL, quantity INT NOT NULL, price BIGINT NOT NULL, created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP, INDEX(owner_uuid), INDEX(buyer_uuid))");
                 s.executeUpdate("CREATE TABLE IF NOT EXISTS signshop_holograms_v1 (shop_id BIGINT PRIMARY KEY, enabled TINYINT(1) NOT NULL DEFAULT 1)");
+                s.executeUpdate("CREATE TABLE IF NOT EXISTS signshop_sign_style_v1 (shop_id BIGINT PRIMARY KEY, dye_color VARCHAR(32) NULL, glowing TINYINT(1) NOT NULL DEFAULT 0)");
             }
             loadShops();
         } catch (Exception e) {
@@ -78,7 +81,9 @@ public final class SignShopPlugin extends JavaPlugin implements Listener, Comman
 
     private void loadShops() throws SQLException {
         Map<Long,Boolean> hologramSettings=new HashMap<>();
+        Map<Long,String> signColors=new HashMap<>();Map<Long,Boolean> signGlows=new HashMap<>();
         try(PreparedStatement hp=db.prepareStatement("SELECT shop_id,enabled FROM signshop_holograms_v1");ResultSet hr=hp.executeQuery()){while(hr.next())hologramSettings.put(hr.getLong(1),hr.getBoolean(2));}
+        try(PreparedStatement sp=db.prepareStatement("SELECT shop_id,dye_color,glowing FROM signshop_sign_style_v1");ResultSet sr=sp.executeQuery()){while(sr.next()){signColors.put(sr.getLong(1),sr.getString(2));signGlows.put(sr.getLong(1),sr.getBoolean(3));}}
         try (PreparedStatement ps=db.prepareStatement("SELECT * FROM signshop_shops_v2"); ResultSet rs=ps.executeQuery()) {
             while(rs.next()) {
                 Shop s = new Shop(rs.getLong("id"),rs.getString("shop_key"),rs.getString("sign_key"),rs.getString("world_name"),
@@ -86,6 +91,7 @@ public final class SignShopPlugin extends JavaPlugin implements Listener, Comman
                         UUID.fromString(rs.getString("owner_uuid")),rs.getString("owner_name"),decodeItem(rs.getString("item_data")),
                         rs.getInt("amount"),rs.getLong("price"));
                 s.hologramEnabled=hologramSettings.getOrDefault(s.id,true);
+                s.signDyeColor=signColors.get(s.id);s.signGlowing=signGlows.getOrDefault(s.id,false);
                 shops.put(s.signKey,s);
                 Bukkit.getScheduler().runTask(this,()->refreshVisuals(s));
             }
@@ -289,6 +295,10 @@ public final class SignShopPlugin extends JavaPlugin implements Listener, Comman
                 color(getConfig().getString("sign.item-format","&e{item} x{amount}").replace("{item}",s.item.getType().name()).replace("{amount}",String.valueOf(s.amount))),
                 color(getConfig().getString("sign.price-color","&b"))+getConfig().getString("sign.price-format","{price} Diamonds").replace("{price}",String.valueOf(s.price)).replace("{amount}",String.valueOf(s.amount))};
         boolean changed=false;for(int i=0;i<4;i++)if(!Objects.equals(sign.getLine(i),lines[i])){sign.setLine(i,lines[i]);changed=true;}
+        SignSide front=sign.getSide(Side.FRONT);
+        DyeColor desiredColor=s.signDyeColor==null?DyeColor.BLACK:DyeColor.valueOf(s.signDyeColor);
+        if(front.getColor()!=desiredColor){front.setColor(desiredColor);changed=true;}
+        if(front.isGlowingText()!=s.signGlowing){front.setGlowingText(s.signGlowing);changed=true;}
         if(changed)sign.update(true,false);
     }
     private String hologramText(Shop s){
@@ -394,9 +404,41 @@ public final class SignShopPlugin extends JavaPlugin implements Listener, Comman
         if(e.getAction()!=org.bukkit.event.block.Action.RIGHT_CLICK_BLOCK||e.getClickedBlock()==null)return;
         Player p=e.getPlayer();Block b=e.getClickedBlock();
         Shop signShop=bySign(b);
-        if(signShop!=null){e.setCancelled(true);purchase(p,signShop);return;}
+        if(signShop!=null){
+            if(e.getHand()!=org.bukkit.inventory.EquipmentSlot.HAND)return;
+            ItemStack held=p.getInventory().getItemInMainHand();
+            if(handleSignAppearance(p,signShop,held)) {e.setCancelled(true);return;}
+            e.setCancelled(true);purchase(p,signShop);return;
+        }
         Shop chestShop=byContainer(b);
         if(chestShop!=null&&!p.hasPermission("signshop.admin")&&role(chestShop,p.getUniqueId()).equals("NONE")){e.setCancelled(true);msg(p,"This shop container is protected.");}
+    }
+    private boolean handleSignAppearance(Player player,Shop shop,ItemStack held){
+        if(!getConfig().getBoolean("sign.customization.enabled",true)||held==null||held.getType().isAir())return false;
+        if(!player.hasPermission("signshop.admin")&&!shop.owner.equals(player.getUniqueId()))return false;
+        Material type=held.getType();DyeColor dye=null;boolean glowChange=false;boolean glowing=false;
+        if(type.name().endsWith("_DYE")){
+            try{dye=DyeColor.valueOf(type.name().substring(0,type.name().length()-4));}catch(IllegalArgumentException ignored){return false;}
+        }else if(type==Material.GLOW_INK_SAC){glowChange=true;glowing=true;}
+        else if(type==Material.INK_SAC){glowChange=true;glowing=false;}
+        else return false;
+        if(dye!=null&&!getConfig().getBoolean("sign.customization.allow-dye",true))return false;
+        if(glowChange&&!getConfig().getBoolean("sign.customization.allow-glow-ink",true))return false;
+        if(dye!=null)shop.signDyeColor=dye.name();else shop.signGlowing=glowing;
+        try(PreparedStatement ps=db.prepareStatement("INSERT INTO signshop_sign_style_v1(shop_id,dye_color,glowing) VALUES(?,?,?) ON DUPLICATE KEY UPDATE dye_color=VALUES(dye_color),glowing=VALUES(glowing)")){
+            ps.setLong(1,shop.id);ps.setString(2,shop.signDyeColor);ps.setBoolean(3,shop.signGlowing);ps.executeUpdate();
+        }catch(SQLException ex){
+            if(dye!=null)shop.signDyeColor=null;else shop.signGlowing=!glowing;
+            msg(player,"Could not save sign appearance.");getLogger().warning("Could not save sign style: "+ex.getMessage());return true;
+        }
+        if(!player.getGameMode().equals(GameMode.CREATIVE)){
+            held.setAmount(held.getAmount()-1);
+            player.getInventory().setItemInMainHand(held.getAmount()<=0?null:held);
+        }
+        refreshSign(shop);
+        String message=dye!=null?"messages.sign-dyed":"messages.sign-glow-changed";
+        msg(player,color(getConfig().getString(message,dye!=null?"&aSign color changed.":"&aSign glow updated.")));
+        return true;
     }
     private void purchase(Player buyer,Shop s) {
         if(role(s,buyer.getUniqueId()).equals("OWNER")||role(s,buyer.getUniqueId()).equals("COOWNER")||role(s,buyer.getUniqueId()).equals("MEMBER")){msg(buyer,"Your shop team cannot buy from this shop.");return;}
@@ -497,6 +539,7 @@ public final class SignShopPlugin extends JavaPlugin implements Listener, Comman
 
     private static final class Shop {
         boolean hologramEnabled=true;
+        String signDyeColor=null;boolean signGlowing=false;
         final long id; final String containerKey,signKey,world; final int sx,sy,sz,cx,cy,cz;
         UUID owner; String ownerName; ItemStack item; int amount; long price;
         Shop(long id,String containerKey,String signKey,String world,int sx,int sy,int sz,int cx,int cy,int cz,UUID owner,String ownerName,ItemStack item,int amount,long price){
