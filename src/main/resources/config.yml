@@ -119,7 +119,7 @@ messages:
     - "<gray>Look at the shop sign and run <green>/ss create</green> again.</gray>"
 
   # Shop inspection placeholders:
-  # {owner} {item} {type} {stock} {amount} {price} {price_each}
+  # {owner} {item} {type} {stock} {amount} {price}
   # {enchants} {shop_id} {role}
   # {stock} is the total number of exact matching items in the shop container.
   # {amount} is the number of items in one bundle; {price} is the bundle price.
