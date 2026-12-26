@@ -5,6 +5,7 @@ import org.bukkit.block.Block;
 import org.bukkit.block.Container;
 import org.bukkit.block.Sign;
 import org.bukkit.block.Chest;
+import org.bukkit.block.BlockFace;
 import org.bukkit.command.*;
 import org.bukkit.entity.Player;
 import org.bukkit.event.*;
@@ -254,7 +255,7 @@ public final class SignShopPlugin extends JavaPlugin implements Listener, Comman
         sign.setLine(0,ChatColor.LIGHT_PURPLE+"[REAL SMP]");
         sign.setLine(1,ChatColor.WHITE+s.ownerName);
         sign.setLine(2,ChatColor.YELLOW+s.item.getType().name()+" x"+s.amount);
-        sign.setLine(3,ChatColor.GREEN+s.price+" Diamonds");
+        sign.setLine(3,ChatColor.GREEN.toString()+s.price+" Diamonds");
         sign.update(true,false);
     }
 
