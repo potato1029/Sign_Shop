@@ -27,6 +27,7 @@ import org.bukkit.plugin.java.JavaPlugin;
 
 import java.lang.reflect.Method;
 import java.sql.*;
+import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -138,11 +139,7 @@ public final class SignShopPlugin extends JavaPlugin implements Listener, Comman
     }
 
     private void help(Player p) { sendConfiguredLines(p,"messages.help"); }
-    private void adminHelp(Player p) {
-        msg(p,"Admin: /sign_shop admin price <min> <max>");
-        msg(p,"Admin: /sign_shop admin cooldown <seconds> | delete <shopId>");
-        msg(p,"Admin: /sign_shop admin stats <player> | history <player>");
-    }
+    private void adminHelp(Player p) { sendConfiguredLines(p,"messages.admin-help"); }
     private Component messageComponent(String raw) {
         String input = raw == null ? "" : raw;
         String[][] codes = {{"0","black"},{"1","dark_blue"},{"2","dark_green"},{"3","dark_aqua"},{"4","dark_red"},{"5","dark_purple"},{"6","gold"},{"7","gray"},{"8","dark_gray"},{"9","blue"},{"a","green"},{"b","aqua"},{"c","red"},{"d","light_purple"},{"e","yellow"},{"f","white"},{"k","obfuscated"},{"l","bold"},{"m","strikethrough"},{"n","underlined"},{"o","italic"},{"r","reset"}};
@@ -506,6 +503,11 @@ public final class SignShopPlugin extends JavaPlugin implements Listener, Comman
             }
         }catch(Exception ex){msg(p,"Invalid arguments. Use /sign_shop admin.");}
     }
+    private String formatHistoryDate(Timestamp timestamp) {
+        if(timestamp==null)return "";
+        try{return timestamp.toLocalDateTime().format(DateTimeFormatter.ofPattern(getConfig().getString("history.date-format","yyyy-MM-dd HH:mm:ss"),Locale.ROOT));}
+        catch(Exception ex){return timestamp.toString();}
+    }
     private void stats(Player p,String[] a,boolean history)throws Exception {
         if(a.length<2||(!history&&a.length!=2)||a.length>3){msg(p,"Usage: /ss admin "+(history?"history":"stats")+" <player>"+(history?" [page]":""));return;}
         OfflinePlayer target=Bukkit.getOfflinePlayer(a[1]);
@@ -520,14 +522,14 @@ public final class SignShopPlugin extends JavaPlugin implements Listener, Comman
         try(PreparedStatement ps=db.prepareStatement("SELECT id,created_at,item_type,item_data,quantity,price,buyer_name,owner_name,buyer_uuid,owner_uuid FROM signshop_transactions_v2 WHERE owner_uuid=? OR buyer_uuid=? ORDER BY id DESC LIMIT ? OFFSET ?")){
             ps.setString(1,uuid);ps.setString(2,uuid);ps.setInt(3,pageSize);ps.setInt(4,(page-1)*pageSize);
             try(ResultSet rs=ps.executeQuery()){while(rs.next()){
-                String action=uuid.equals(rs.getString("buyer_uuid"))?"BUY":"SELL";String item=rs.getString("item_type"),data=rs.getString("item_data");
+                String action=uuid.equals(rs.getString("buyer_uuid"))?getConfig().getString("messages.history.action-buy","BUY"):getConfig().getString("messages.history.action-sell","SELL");String item=rs.getString("item_type"),data=rs.getString("item_data");
                 if(data!=null&&!data.isBlank())try{ItemStack snapshot=decodeItem(data);ItemMeta meta=snapshot.getItemMeta();item=meta!=null&&meta.hasDisplayName()?meta.getDisplayName():prettyKey(snapshot.getType().name());if(meta!=null&&meta.hasEnchants()){List<String> ench=new ArrayList<>();meta.getEnchants().forEach((e,l)->ench.add(prettyKey(e.getKey().getKey())+" "+roman(l)));item+=" ["+String.join(", ",ench)+"]";}}catch(Exception ignored){}
-                Map<String,String> v=new LinkedHashMap<>();v.put("{id}",String.valueOf(rs.getLong("id")));v.put("{date}",String.valueOf(rs.getTimestamp("created_at")));v.put("{action}",action);v.put("{item}",item);v.put("{type}",rs.getString("item_type"));v.put("{quantity}",String.valueOf(rs.getInt("quantity")));v.put("{price}",String.valueOf(rs.getLong("price")));v.put("{buyer}",rs.getString("buyer_name"));v.put("{seller}",rs.getString("owner_name"));
+                Map<String,String> v=new LinkedHashMap<>();v.put("{id}",String.valueOf(rs.getLong("id")));v.put("{date}",formatHistoryDate(rs.getTimestamp("created_at")));v.put("{action}",action);v.put("{item}",item);v.put("{type}",rs.getString("item_type"));v.put("{quantity}",String.valueOf(rs.getInt("quantity")));v.put("{price}",String.valueOf(rs.getLong("price")));v.put("{buyer}",rs.getString("buyer_name"));v.put("{seller}",rs.getString("owner_name"));
                 p.sendMessage(messageComponent(replacePlaceholders(getConfig().getString("messages.history.entry","<gray>#{id}</gray> <white>{action}</white> <yellow>{item} x{quantity}</yellow> <gold>{price} Diamonds</gold> <dark_gray>{date}</dark_gray>"),v)));
             }}
         }
-        Component prev=page>1?Component.text("« "+getConfig().getString("messages.history.previous","Previous")).clickEvent(ClickEvent.runCommand("/ss admin history "+a[1]+" "+(page-1))):Component.empty();
-        Component next=page<pages?Component.text(getConfig().getString("messages.history.next","Next")+" »").clickEvent(ClickEvent.runCommand("/ss admin history "+a[1]+" "+(page+1))):Component.empty();
+        Component prev=page>1?messageComponent("« "+getConfig().getString("messages.history.previous","Previous")).clickEvent(ClickEvent.runCommand("/ss admin history "+a[1]+" "+(page-1))):Component.empty();
+        Component next=page<pages?messageComponent(getConfig().getString("messages.history.next","Next")+" »").clickEvent(ClickEvent.runCommand("/ss admin history "+a[1]+" "+(page+1))):Component.empty();
         p.sendMessage(messageComponent(getConfig().getString("messages.history.footer","<gray>Page {page}/{pages} • {total} records</gray>").replace("{page}",String.valueOf(page)).replace("{pages}",String.valueOf(pages)).replace("{total}",String.valueOf(total))).append(Component.space()).append(prev).append(Component.space()).append(next));
     }
     private List<String> completions(String[] a) {
