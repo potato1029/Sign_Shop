@@ -231,7 +231,7 @@ public final class SignShopPlugin extends JavaPlugin implements Listener, Comman
         try{
             db.setAutoCommit(false);
             try(PreparedStatement del=db.prepareStatement("DELETE FROM signshop_roles_v2 WHERE shop_id=? AND player_uuid=?")){del.setLong(1,s.id);del.setString(2,target.getUniqueId().toString());del.executeUpdate();}
-            try(PreparedStatement ins=db.prepareStatement("INSERT INTO signshop_roles_v2(shop_id,player_uuid,player_name,role_name) VALUES(?,?,?,'OWNER') ON DUPLICATE KEY UPDATE role_name='OWNER'")){ins.setLong(1,s.id);ins.setString(2,s.owner.toString());ins.setString(3,s.ownerName);ins.executeUpdate();}
+            try(PreparedStatement ins=db.prepareStatement("INSERT INTO signshop_roles_v2(shop_id,player_uuid,player_name,role_name) VALUES(?,?,?,'COOWNER') ON DUPLICATE KEY UPDATE role_name='COOWNER'")){ins.setLong(1,s.id);ins.setString(2,s.owner.toString());ins.setString(3,s.ownerName);ins.executeUpdate();}
             try(PreparedStatement up=db.prepareStatement("UPDATE signshop_shops_v2 SET owner_uuid=?,owner_name=? WHERE id=?")){up.setString(1,target.getUniqueId().toString());up.setString(2,a[1]);up.setLong(3,s.id);up.executeUpdate();}
             db.commit();s.owner=target.getUniqueId();s.ownerName=a[1];refreshSign(s);msg(p,"Shop ownership transferred to "+a[1]+".");
         }catch(Exception e){try{db.rollback();}catch(Exception ignored){}msg(p,"Transfer failed: "+e.getMessage());}
@@ -285,15 +285,33 @@ public final class SignShopPlugin extends JavaPlugin implements Listener, Comman
         Map<Integer,ItemStack> overflow=simulated.addItem(diamonds);
         if(!overflow.isEmpty()){msg(buyer,"Shop chest has no room for the Diamond payment. Purchase cancelled.");return;}
         if(!vaultHas(buyer,s.price)){msg(buyer,"You do not have enough virtual Diamonds.");return;}
-        if(!vaultWithdraw(buyer,s.price)){msg(buyer,"Payment failed. No items were changed.");return;}
-        inv.setContents(cloneContents(simulated.getContents()));
-        Map<Integer,ItemStack> buyerOverflow=buyer.getInventory().addItem(new ItemStack(s.item.getType(),s.amount));
-        for(ItemStack it:buyerOverflow.values())buyer.getWorld().dropItemNaturally(buyer.getLocation(),it);
-        cooldowns.put(cd,now+cooldownSeconds*1000L);
-        try(PreparedStatement ps=db.prepareStatement("INSERT INTO signshop_transactions_v2(shop_id,buyer_uuid,buyer_name,owner_uuid,owner_name,item_type,quantity,price) VALUES(?,?,?,?,?,?,?,?)")){
+        ItemStack[] originalContents=cloneContents(inv.getContents());
+        long transactionId;
+        try(PreparedStatement ps=db.prepareStatement("INSERT INTO signshop_transactions_v2(shop_id,buyer_uuid,buyer_name,owner_uuid,owner_name,item_type,quantity,price) VALUES(?,?,?,?,?,?,?,?)",Statement.RETURN_GENERATED_KEYS)){
             ps.setLong(1,s.id);ps.setString(2,buyer.getUniqueId().toString());ps.setString(3,buyer.getName());ps.setString(4,s.owner.toString());ps.setString(5,s.ownerName);ps.setString(6,s.item.getType().name());ps.setInt(7,s.amount);ps.setLong(8,s.price);ps.executeUpdate();
-        }catch(Exception ex){vaultDeposit(buyer,s.price);inv.setContents(cloneContents(inv.getContents()));msg(buyer,"Purchase log failed; payment refunded. Contact staff if items were delivered.");getLogger().severe("Transaction logging failed: "+ex.getMessage());return;}
-        msg(buyer,"Purchased "+s.amount+"x "+s.item.getType()+" for "+s.price+" virtual Diamonds. Physical Diamonds paid into the shop chest.");
+            try(ResultSet keys=ps.getGeneratedKeys()){if(!keys.next())throw new SQLException("No transaction id returned");transactionId=keys.getLong(1);}
+        }catch(Exception ex){msg(buyer,"Could not record this purchase. Nothing was charged.");getLogger().severe("Transaction logging failed: "+ex.getMessage());return;}
+        if(!vaultWithdraw(buyer,s.price)){deleteTransaction(transactionId);msg(buyer,"Payment failed. No items were changed.");return;}
+        try {
+            inv.setContents(cloneContents(simulated.getContents()));
+            Map<Integer,ItemStack> buyerOverflow=buyer.getInventory().addItem(bundle(s.item,s.amount));
+            for(ItemStack it:buyerOverflow.values())buyer.getWorld().dropItemNaturally(buyer.getLocation(),it);
+            cooldowns.put(cd,now+cooldownSeconds*1000L);
+            msg(buyer,"Purchased "+s.amount+"x "+s.item.getType()+" for "+s.price+" virtual Diamonds. Physical Diamonds paid into the shop chest.");
+        } catch(Exception ex) {
+            inv.setContents(originalContents);
+            vaultDeposit(buyer,s.price);
+            deleteTransaction(transactionId);
+            msg(buyer,"Purchase failed and your virtual Diamonds were refunded. Contact staff if anything looks wrong.");
+            getLogger().severe("Purchase mutation failed; attempted rollback: "+ex.getMessage());
+        }
+    }
+    private void deleteTransaction(long id) {
+        try(PreparedStatement ps=db.prepareStatement("DELETE FROM signshop_transactions_v2 WHERE id=?")){ps.setLong(1,id);ps.executeUpdate();}
+        catch(Exception e){getLogger().severe("Could not remove rolled-back transaction "+id+": "+e.getMessage());}
+    }
+    private ItemStack bundle(ItemStack prototype,int amount) {
+        ItemStack result=prototype.clone();result.setAmount(amount);return result;
     }
     private ItemStack[] cloneContents(ItemStack[] src){ItemStack[] out=new ItemStack[src.length];for(int i=0;i<src.length;i++)out[i]=src[i]==null?null:src[i].clone();return out;}
     private void removeItems(Inventory inv,ItemStack type,int amount){for(int i=0;i<inv.getSize()&&amount>0;i++){ItemStack it=inv.getItem(i);if(it!=null&&it.isSimilar(type)){int take=Math.min(amount,it.getAmount());it.setAmount(it.getAmount()-take);if(it.getAmount()==0)inv.setItem(i,null);amount-=take;}}}
