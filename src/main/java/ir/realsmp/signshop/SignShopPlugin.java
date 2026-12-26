@@ -476,7 +476,14 @@ public final class SignShopPlugin extends JavaPlugin implements Listener, Comman
         if(chestShop!=null&&!p.hasPermission("signshop.admin")&&role(chestShop,p.getUniqueId()).equals("NONE")){e.setCancelled(true);msg(p,"This shop container is protected.");}
     }
     private void purchase(Player buyer,Shop s) {
-        if(role(s,buyer.getUniqueId()).equals("OWNER")||role(s,buyer.getUniqueId()).equals("COOWNER")||role(s,buyer.getUniqueId()).equals("MEMBER")){msg(buyer,"Your shop team cannot buy from this shop.");return;}
+        // Administrators may purchase from any shop, including one they own or manage.
+        if(!buyer.hasPermission("signshop.admin")) {
+            String buyerRole=role(s,buyer.getUniqueId());
+            if(buyerRole.equals("OWNER")||buyerRole.equals("COOWNER")||buyerRole.equals("MEMBER")) {
+                msg(buyer,"Your shop team cannot buy from this shop.");
+                return;
+            }
+        }
         if(vaultEconomy==null){hookVault();if(vaultEconomy==null){msg(buyer,"Vault economy provider is unavailable.");return;}}
         String cd=String.valueOf(s.id);long now=System.currentTimeMillis();
         if(cooldownSeconds>0&&cooldowns.getOrDefault(cd,0L)>now){msg(buyer,"This shop is on cooldown.");return;}
@@ -600,11 +607,10 @@ public final class SignShopPlugin extends JavaPlugin implements Listener, Comman
     }
 
     private List<String> playerCompletions(String token) {
-        Set<String> names=new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
+        // Only suggest players who are currently online.
+        List<String> names=new ArrayList<>();
         for(Player online:Bukkit.getOnlinePlayers())names.add(online.getName());
-        // Offline names are useful for history, transfer, and team roles, which accept OfflinePlayer targets.
-        for(OfflinePlayer offline:Bukkit.getOfflinePlayers())if(offline.hasPlayedBefore()&&offline.getName()!=null)names.add(offline.getName());
-        return filterCompletions(names,token).stream().limit(100).toList();
+        return filterCompletions(names,token);
     }
 
     private static final class Shop {
