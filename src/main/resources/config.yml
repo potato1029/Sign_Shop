@@ -14,14 +14,14 @@ shops:
   cooldown:
     seconds: 0
 
-# Physical sign text. These values use Minecraft legacy color codes.
+# Physical sign text. Supports MiniMessage, legacy & / § codes, and both common HEX formats.
 sign:
-  available-text: "&a&lAVAILABLE"
-  unavailable-text: "&c&lOUT OF STOCK"
-  owner-format: "&f{owner}"
-  item-format: "&b{item} &7x&f{amount}"
-  price-color: "&6"
-  price-format: "{price} Diamonds"
+  available-text: "<gradient:#34d399:#a3e635><bold>AVAILABLE</bold></gradient>"
+  unavailable-text: "<gradient:#fb7185:#ef4444><bold>OUT OF STOCK</bold></gradient>"
+  owner-format: "<gradient:#f0abfc:#c084fc>{owner}</gradient>"
+  item-format: "<gradient:#38bdf8:#818cf8>{item}</gradient> <dark_gray>×</dark_gray><white>{amount}</white>"
+  price-color: "<gradient:#fbbf24:#fb923c>"
+  price-format: "<bold>{price} Diamonds</bold>"
   customization:
     enabled: true
     allow-dye: true
@@ -42,8 +42,8 @@ hologram:
   price:
     enabled: true
     height: 1.65
-    color: "<gradient:#ff65d4:#b58cff:#ffffff>"
-    format: "<bold>{price} Diamonds</bold> <dark_gray>•</dark_gray> <white>per {amount}</white>"
+    color: "<gradient:#f472b6:#a78bfa:#38bdf8>"
+    format: "<bold>{price} Diamonds</bold> <dark_gray>◆</dark_gray> <white>{amount} per bundle</white>"
     shadow: true
     see-through: false
 
@@ -52,7 +52,7 @@ history:
   page-size: 8
   date-format: "yyyy-MM-dd HH:mm:ss"
 
-# All chat messages below support MiniMessage formatting and legacy color codes.
+# All chat, hologram and sign text supports MiniMessage, legacy & / § codes, and HEX colors.\n# HEX formats: &#FF55CC, §#FF55CC, &x&F&F&5&5&C&C, §x§F§F§5§5&C&C.\n# MiniMessage supports gradients, rainbow, decorations, click/hover events, and standard Adventure tags.
 # MiniMessage reference: https://docs.advntr.dev/minimessage/format.html
 messages:
   prefix: "<gradient:#ff65d4:#b58cff><bold>REAL SMP</bold></gradient> <dark_gray>»</dark_gray> <light_purple><bold>SignShop</bold></light_purple> <dark_gray>|</dark_gray> "
@@ -125,7 +125,15 @@ messages:
   # {amount} is the number of items in one bundle; {price} is the bundle price.
   # {price_each} is the price per individual item.
   shop-info:
-    - "<dark_gray><strikethrough>-----------------------------------------------</strikethrough></dark_gray>"
+    - "<dark_gray>━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━</dark_gray>"
+    - "<gradient:#ff4fd8:#a855f7:#38bdf8><bold>✦ SHOP OVERVIEW ✦</bold></gradient> <dark_gray>•</dark_gray> <gray>#{shop_id}</gray>"
+    - "<gradient:#f0abfc:#c084fc><bold>OWNER</bold></gradient> <white>{owner}</white> <dark_gray>•</dark_gray> <light_purple>{role}</light_purple>"
+    - "<gradient:#38bdf8:#818cf8><bold>PRODUCT</bold></gradient> <white>{item}</white> <dark_gray>({type})</dark_gray>"
+    - "<gradient:#34d399:#a3e635><bold>AVAILABLE STOCK</bold></gradient> <white><bold>{stock}</bold></white> <gray>items</gray>"
+    - "<gradient:#60a5fa:#22d3ee><bold>BUNDLE SIZE</bold></gradient> <white>{amount}</white> <gray>items</gray>"
+    - "<gradient:#fbbf24:#fb923c><bold>PRICE</bold></gradient> <gold><bold>{price} Diamonds</bold></gold>"
+    - "<gradient:#c084fc:#f0abfc><bold>ENCHANTMENTS</bold></gradient> <light_purple>{enchants}</light_purple>"
+    - "<dark_gray>━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━</dark_gray>"
     - "<gradient:#ff65d4:#b58cff><bold>SHOP INFORMATION</bold></gradient> <dark_gray>• ID #{shop_id}</dark_gray>"
     - "<gray>Owner:</gray> <white>{owner}</white> <dark_gray>•</dark_gray> <gray>Your role:</gray> <light_purple>{role}</light_purple>"
     - "<gray>Product:</gray> <aqua>{item}</aqua>"
