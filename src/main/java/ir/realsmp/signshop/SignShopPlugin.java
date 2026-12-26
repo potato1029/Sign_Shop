@@ -204,7 +204,10 @@ public final class SignShopPlugin extends JavaPlugin implements Listener, Comman
     private void updateItem(Player p) {
         Shop s=targeted(p);if(s==null||!manager(p,s))return;
         ItemStack held=p.getInventory().getItemInMainHand();if(held.getType().isAir()){msg(p,"Hold the product item.");return;}
-        s.item=held.asOne();s.amount=Math.min(s.amount,s.item.getMaxStackSize());saveShop(s);refreshSign(s);msg(p,"Shop product updated.");
+        ItemStack previousItem=s.item;int previousAmount=s.amount;
+        s.item=held.asOne();s.amount=Math.min(s.amount,s.item.getMaxStackSize());
+        try{saveShop(s);}catch(SQLException ex){s.item=previousItem;s.amount=previousAmount;msg(p,"Database error; product was not changed.");getLogger().warning("Could not update shop product: "+ex.getMessage());return;}
+        refreshSign(s);msg(p,"Shop product updated.");
     }
     private void saveShop(Shop s)throws SQLException {
         try(PreparedStatement ps=db.prepareStatement("UPDATE signshop_shops_v2 SET item_data=?,item_type=?,amount=?,price=? WHERE id=?")){
