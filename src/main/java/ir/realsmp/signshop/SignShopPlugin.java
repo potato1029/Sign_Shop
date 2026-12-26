@@ -8,6 +8,7 @@ import org.bukkit.block.Chest;
 import org.bukkit.block.BlockFace;
 import org.bukkit.command.*;
 import org.bukkit.entity.Player;
+import org.bukkit.entity.TextDisplay;
 import org.bukkit.event.*;
 import org.bukkit.event.block.*;
 import org.bukkit.event.entity.EntityExplodeEvent;
@@ -56,6 +57,7 @@ public final class SignShopPlugin extends JavaPlugin implements Listener, Comman
         PluginCommand cmd = getCommand("sign_shop");
         if (cmd != null) { cmd.setExecutor(this); cmd.setTabCompleter((sender,c,alias,args)-> completions(args)); }
         hookVault();
+        Bukkit.getScheduler().runTaskTimer(this,()->{for(Shop shop:shops.values())refreshVisuals(shop);},20L,40L);
         getLogger().info("SignShop loaded " + shops.size() + " shops. Vault economy " + (vaultEconomy == null ? "not found (purchases disabled)" : "hooked") + ".");
     }
 
@@ -77,7 +79,7 @@ public final class SignShopPlugin extends JavaPlugin implements Listener, Comman
                         UUID.fromString(rs.getString("owner_uuid")),rs.getString("owner_name"),decodeItem(rs.getString("item_data")),
                         rs.getInt("amount"),rs.getLong("price"));
                 shops.put(s.signKey,s);
-                Bukkit.getScheduler().runTask(this,()->refreshSign(s));
+                Bukkit.getScheduler().runTask(this,()->refreshVisuals(s));
             }
         }
     }
@@ -247,19 +249,56 @@ public final class SignShopPlugin extends JavaPlugin implements Listener, Comman
         removeShop(s,true);msg(p,"Shop deleted. Container and its contents were kept.");
     }
     private void removeShop(Shop s,boolean removeSign) {
+        removeHologram(s);
         try(PreparedStatement a=db.prepareStatement("DELETE FROM signshop_roles_v2 WHERE shop_id=?");PreparedStatement b=db.prepareStatement("DELETE FROM signshop_shops_v2 WHERE id=?")){
             a.setLong(1,s.id);a.executeUpdate();b.setLong(1,s.id);b.executeUpdate();
         }catch(Exception e){getLogger().warning("Shop cleanup failed: "+e.getMessage());}
         shops.remove(s.signKey);
         if(removeSign){Location l=loc(s,true);if(l!=null&&l.getBlock().getState() instanceof Sign)l.getBlock().setType(Material.AIR);}
     }
+    private boolean hasStock(Shop s) {
+        Location l=loc(s,false);if(l==null||!(l.getBlock().getState() instanceof Container c))return false;
+        int count=0;for(ItemStack it:c.getInventory().getContents())if(it!=null&&it.isSimilar(s.item))count+=it.getAmount();
+        return count>=s.amount;
+    }
+    private String color(String value){return ChatColor.translateAlternateColorCodes('&',value==null?"":value);}
+    private String itemDisplayName(Shop s){
+        ItemMeta meta=s.item.getItemMeta();
+        if(meta!=null&&meta.hasDisplayName())return meta.getDisplayName();
+        String raw=s.item.getType().name().toLowerCase(Locale.ROOT).replace('_',' ');
+        StringBuilder out=new StringBuilder();for(String part:raw.split(" "))out.append(Character.toUpperCase(part.charAt(0))).append(part.substring(1)).append(' ');
+        return out.toString().trim();
+    }
+    private NamespacedKey hologramKey(){return new NamespacedKey(this,"shop_id");}
+    private void refreshVisuals(Shop s){refreshSign(s);refreshHologram(s);}
     private void refreshSign(Shop s) {
         Location l=loc(s,true);if(l==null||!(l.getBlock().getState() instanceof Sign sign))return;
-        sign.setLine(0,ChatColor.LIGHT_PURPLE+"[REAL SMP]");
-        sign.setLine(1,ChatColor.WHITE+s.ownerName);
-        sign.setLine(2,ChatColor.YELLOW+s.item.getType().name()+" x"+s.amount);
-        sign.setLine(3,ChatColor.GREEN.toString()+s.price+" Diamonds");
-        sign.update(true,false);
+        String[] lines={color(getConfig().getString(hasStock(s)?"sign.available-text":"sign.unavailable-text",hasStock(s)?"&aAVAILABLE":"&cOUT OF STOCK")),
+                ChatColor.WHITE+s.ownerName,ChatColor.YELLOW+s.item.getType().name()+" x"+s.amount,ChatColor.GREEN.toString()+s.price+" Diamonds"};
+        boolean changed=false;for(int i=0;i<4;i++)if(!Objects.equals(sign.getLine(i),lines[i])){sign.setLine(i,lines[i]);changed=true;}
+        if(changed)sign.update(true,false);
+    }
+    private String hologramText(Shop s){
+        String itemColor=getConfig().getString("hologram.item-name-color","&e");
+        String priceColor=getConfig().getString("hologram.price-color","&a");
+        return color(itemColor)+itemDisplayName(s)+"\\n"+color(priceColor)+s.price+" $ per "+s.amount;
+    }
+    private void refreshHologram(Shop s){
+        if(!getConfig().getBoolean("hologram.enabled",true)){removeHologram(s);return;}
+        Location base=loc(s,false);if(base==null)return;
+        World world=base.getWorld();Chunk chunk=world.getChunkAt(base.getBlockX()>>4,base.getBlockZ()>>4);
+        TextDisplay found=null;NamespacedKey key=hologramKey();
+        for(org.bukkit.entity.Entity entity:chunk.getEntities())if(entity instanceof TextDisplay display&&display.getPersistentDataContainer().has(key,org.bukkit.persistence.PersistentDataType.LONG)&&display.getPersistentDataContainer().get(key,org.bukkit.persistence.PersistentDataType.LONG)==s.id){
+            if(found==null)found=display;else display.remove();
+        }
+        Location at=base.clone().add(0.5,1.35,0.5);String text=hologramText(s);
+        if(found==null){found=world.spawn(at,TextDisplay.class,display->{display.getPersistentDataContainer().set(key,org.bukkit.persistence.PersistentDataType.LONG,s.id);display.setBillboard(org.bukkit.entity.Display.Billboard.CENTER);display.setAlignment(TextDisplay.TextAlignment.CENTER);display.setSeeThrough(true);display.setShadowed(true);display.setDefaultBackground(false);display.setPersistent(true);display.setInvulnerable(true);display.setGravity(false);display.setText(text);});}
+        else {if(!found.getText().equals(text))found.setText(text);if(found.getLocation().distanceSquared(at)>0.01)found.teleport(at);}
+    }
+    private void removeHologram(Shop s){
+        Location base=loc(s,false);if(base==null)return;
+        NamespacedKey key=hologramKey();Chunk chunk=base.getWorld().getChunkAt(base.getBlockX()>>4,base.getBlockZ()>>4);
+        for(org.bukkit.entity.Entity entity:chunk.getEntities())if(entity instanceof TextDisplay display&&display.getPersistentDataContainer().has(key,org.bukkit.persistence.PersistentDataType.LONG)&&display.getPersistentDataContainer().get(key,org.bukkit.persistence.PersistentDataType.LONG)==s.id)display.remove();
     }
 
     @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=true)
