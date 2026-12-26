@@ -34,6 +34,7 @@ hologram:
   max-distance: 10.0
   # Display entity view range multiplier. Player distance is separately limited above.
   view-range: 1.0
+  item-scale: 0.65
   # Fixed direction: 0 = south, 90 = west, 180 = north, 270 = east.
   fixed-yaw: 0.0
   item-height: 1.15
