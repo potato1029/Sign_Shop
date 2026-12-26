@@ -533,10 +533,26 @@ public final class SignShopPlugin extends JavaPlugin implements Listener, Comman
         p.sendMessage(messageComponent(getConfig().getString("messages.history.footer","<gray>Page {page}/{pages} • {total} records</gray>").replace("{page}",String.valueOf(page)).replace("{pages}",String.valueOf(pages)).replace("{total}",String.valueOf(total))).append(Component.space()).append(prev).append(Component.space()).append(next));
     }
     private List<String> completions(String[] a) {
-        if(a.length==1)return Arrays.asList("create","info","item","amount","price","hologram","reload","addmember","removemember","addcoowner","removecoowner","transfer","delete","admin");
-        if(a.length==2&&a[0].equalsIgnoreCase("hologram"))return Arrays.asList("on","off");
-        if(a.length==2&&a[0].equalsIgnoreCase("admin"))return Arrays.asList("price","cooldown","stats","history","delete");
+        if(a.length==1)return filterCompletions(Arrays.asList("create","info","item","amount","price","hologram","reload","addmember","removemember","addcoowner","removecoowner","transfer","delete","admin"),a[0]);
+        if(a.length==2&&a[0].equalsIgnoreCase("hologram"))return filterCompletions(Arrays.asList("on","off"),a[1]);
+        if(a.length==2&&a[0].equalsIgnoreCase("admin"))return filterCompletions(Arrays.asList("price","cooldown","stats","history","delete"),a[1]);
+        if(a.length==2&&(a[0].equalsIgnoreCase("addmember")||a[0].equalsIgnoreCase("removemember")||a[0].equalsIgnoreCase("addcoowner")||a[0].equalsIgnoreCase("removecoowner")||a[0].equalsIgnoreCase("transfer")))return playerCompletions(a[1]);
+        if(a.length==3&&a[0].equalsIgnoreCase("admin")&&(a[1].equalsIgnoreCase("history")||a[1].equalsIgnoreCase("stats")))return playerCompletions(a[2]);
+        if(a.length==3&&a[0].equalsIgnoreCase("admin")&&a[1].equalsIgnoreCase("history"))return Collections.emptyList();
         return Collections.emptyList();
+    }
+
+    private List<String> filterCompletions(Collection<String> options,String token) {
+        String prefix=token==null?"":token.toLowerCase(Locale.ROOT);
+        return options.stream().filter(x->x.toLowerCase(Locale.ROOT).startsWith(prefix)).sorted(String.CASE_INSENSITIVE_ORDER).toList();
+    }
+
+    private List<String> playerCompletions(String token) {
+        Set<String> names=new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
+        for(Player online:Bukkit.getOnlinePlayers())names.add(online.getName());
+        // Offline names are useful for history, transfer, and team roles, which accept OfflinePlayer targets.
+        for(OfflinePlayer offline:Bukkit.getOfflinePlayers())if(offline.hasPlayedBefore()&&offline.getName()!=null)names.add(offline.getName());
+        return filterCompletions(names,token).stream().limit(100).toList();
     }
 
     private static final class Shop {
