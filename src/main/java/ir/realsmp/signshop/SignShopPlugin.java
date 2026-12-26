@@ -281,7 +281,7 @@ public final class SignShopPlugin extends JavaPlugin implements Listener, Comman
     private String hologramText(Shop s){
         String itemColor=getConfig().getString("hologram.item-name-color","&e");
         String priceColor=getConfig().getString("hologram.price-color","&a");
-        return color(itemColor)+itemDisplayName(s)+"\\n"+color(priceColor)+s.price+" $ per "+s.amount;
+        return color(itemColor)+itemDisplayName(s)+"\n"+color(priceColor)+s.price+" $ per "+s.amount;
     }
     private void refreshHologram(Shop s){
         if(!getConfig().getBoolean("hologram.enabled",true)){removeHologram(s);return;}
