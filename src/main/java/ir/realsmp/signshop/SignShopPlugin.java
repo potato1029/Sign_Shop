@@ -17,6 +17,7 @@ import org.bukkit.util.Transformation;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.event.ClickEvent;
 import net.kyori.adventure.text.minimessage.MiniMessage;
+import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.FluidCollisionMode;
 import org.bukkit.event.*;
 import org.bukkit.event.block.*;
@@ -397,7 +398,11 @@ public final class SignShopPlugin extends JavaPlugin implements Listener, Comman
         boolean changed=false;
         for(int i=0;i<4;i++){
             Component parsed=messageComponent(lines[i]);
-            if(!front.line(i).equals(parsed)){front.line(i,parsed);changed=true;}
+            Component current=front.line(i);
+            boolean same=getConfig().getBoolean("sign.preserve-vanilla-dye",true)
+                    ? PlainTextComponentSerializer.plainText().serialize(current).equals(PlainTextComponentSerializer.plainText().serialize(parsed))
+                    : current.equals(parsed);
+            if(!same){front.line(i,parsed);changed=true;}
         }
         if(changed)sign.update(true,false);
     }
