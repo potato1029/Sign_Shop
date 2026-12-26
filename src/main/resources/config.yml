@@ -4,6 +4,7 @@ database:
   name: realsmp
   username: realsmp
   password: "CHANGE_ME"
+
 shops:
   default-limit: 3
   price:
@@ -11,3 +12,15 @@ shops:
     maximum: 1000000
   cooldown:
     seconds: 0
+
+# Status shown on the first line of each shop sign.
+# Use Minecraft color codes with & (for example &a, &c, &e).
+sign:
+  available-text: "&aAVAILABLE"
+  unavailable-text: "&cOUT OF STOCK"
+
+# Floating TextDisplay hologram above each shop container.
+hologram:
+  enabled: true
+  item-name-color: "&e"
+  price-color: "&a"
