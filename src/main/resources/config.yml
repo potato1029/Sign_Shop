@@ -125,7 +125,6 @@ messages:
   # {enchants} {shop_id} {role}
   # {stock} is the total number of exact matching items in the shop container.
   # {amount} is the number of items in one bundle; {price} is the bundle price.
-  # {price_each} is the price per individual item.
   shop-info:
     - "<dark_gray>━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━</dark_gray>"
     - "<gradient:#ff4fd8:#a855f7:#38bdf8><bold>✦ SHOP OVERVIEW ✦</bold></gradient> <dark_gray>•</dark_gray> <gray>#{shop_id}</gray>"
