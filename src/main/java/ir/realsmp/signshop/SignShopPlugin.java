@@ -9,6 +9,10 @@ import org.bukkit.block.BlockFace;
 import org.bukkit.command.*;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.TextDisplay;
+import org.bukkit.entity.ItemDisplay;
+import org.bukkit.entity.Display;
+import org.bukkit.util.Vector;
+import org.bukkit.FluidCollisionMode;
 import org.bukkit.event.*;
 import org.bukkit.event.block.*;
 import org.bukkit.event.entity.EntityExplodeEvent;
@@ -44,6 +48,7 @@ public final class SignShopPlugin extends JavaPlugin implements Listener, Comman
                 s.executeUpdate("CREATE TABLE IF NOT EXISTS signshop_shops_v2 (id BIGINT PRIMARY KEY AUTO_INCREMENT, shop_key VARCHAR(190) NOT NULL UNIQUE, sign_key VARCHAR(190) NOT NULL UNIQUE, world_name VARCHAR(100) NOT NULL, sx INT NOT NULL, sy INT NOT NULL, sz INT NOT NULL, cx INT NOT NULL, cy INT NOT NULL, cz INT NOT NULL, owner_uuid VARCHAR(36) NOT NULL, owner_name VARCHAR(16) NOT NULL, item_data MEDIUMTEXT NOT NULL, item_type VARCHAR(80) NOT NULL, amount INT NOT NULL DEFAULT 1, price BIGINT NOT NULL DEFAULT 1)");
                 s.executeUpdate("CREATE TABLE IF NOT EXISTS signshop_roles_v2 (shop_id BIGINT NOT NULL, player_uuid VARCHAR(36) NOT NULL, player_name VARCHAR(16) NOT NULL, role_name VARCHAR(16) NOT NULL, PRIMARY KEY(shop_id,player_uuid))");
                 s.executeUpdate("CREATE TABLE IF NOT EXISTS signshop_transactions_v2 (id BIGINT PRIMARY KEY AUTO_INCREMENT, shop_id BIGINT NOT NULL, buyer_uuid VARCHAR(36) NOT NULL, buyer_name VARCHAR(16) NOT NULL, owner_uuid VARCHAR(36) NOT NULL, owner_name VARCHAR(16) NOT NULL, item_type VARCHAR(80) NOT NULL, quantity INT NOT NULL, price BIGINT NOT NULL, created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP, INDEX(owner_uuid), INDEX(buyer_uuid))");
+                s.executeUpdate("CREATE TABLE IF NOT EXISTS signshop_holograms_v1 (shop_id BIGINT PRIMARY KEY, enabled TINYINT(1) NOT NULL DEFAULT 1)");
             }
             loadShops();
         } catch (Exception e) {
@@ -57,7 +62,7 @@ public final class SignShopPlugin extends JavaPlugin implements Listener, Comman
         PluginCommand cmd = getCommand("sign_shop");
         if (cmd != null) { cmd.setExecutor(this); cmd.setTabCompleter((sender,c,alias,args)-> completions(args)); }
         hookVault();
-        Bukkit.getScheduler().runTaskTimer(this,()->{for(Shop shop:shops.values())refreshVisuals(shop);},20L,40L);
+        Bukkit.getScheduler().runTaskTimer(this,()->{for(Shop shop:shops.values()){refreshVisuals(shop);updateHologramVisibility(shop);}},20L,10L);
         getLogger().info("SignShop loaded " + shops.size() + " shops. Vault economy " + (vaultEconomy == null ? "not found (purchases disabled)" : "hooked") + ".");
     }
 
@@ -72,12 +77,15 @@ public final class SignShopPlugin extends JavaPlugin implements Listener, Comman
     }
 
     private void loadShops() throws SQLException {
+        Map<Long,Boolean> hologramSettings=new HashMap<>();
+        try(PreparedStatement hp=db.prepareStatement("SELECT shop_id,enabled FROM signshop_holograms_v1");ResultSet hr=hp.executeQuery()){while(hr.next())hologramSettings.put(hr.getLong(1),hr.getBoolean(2));}
         try (PreparedStatement ps=db.prepareStatement("SELECT * FROM signshop_shops_v2"); ResultSet rs=ps.executeQuery()) {
             while(rs.next()) {
                 Shop s = new Shop(rs.getLong("id"),rs.getString("shop_key"),rs.getString("sign_key"),rs.getString("world_name"),
                         rs.getInt("sx"),rs.getInt("sy"),rs.getInt("sz"),rs.getInt("cx"),rs.getInt("cy"),rs.getInt("cz"),
                         UUID.fromString(rs.getString("owner_uuid")),rs.getString("owner_name"),decodeItem(rs.getString("item_data")),
                         rs.getInt("amount"),rs.getLong("price"));
+                s.hologramEnabled=hologramSettings.getOrDefault(s.id,true);
                 shops.put(s.signKey,s);
                 Bukkit.getScheduler().runTask(this,()->refreshVisuals(s));
             }
@@ -106,6 +114,8 @@ public final class SignShopPlugin extends JavaPlugin implements Listener, Comman
         if(a.length==0){ help(p); return true; }
         if(a[0].equalsIgnoreCase("admin")) { admin(p,Arrays.copyOfRange(a,1,a.length)); return true; }
         switch(a[0].toLowerCase(Locale.ROOT)) {
+            case "reload" -> reloadPluginConfig(p);
+            case "hologram" -> hologramCommand(p,a);
             case "create" -> create(p);
             case "info" -> info(p);
             case "price" -> { if(a.length!=2){msg(p,"Usage: /sign_shop price <amount>");break;} updatePrice(p,a[1]); }
@@ -125,6 +135,7 @@ public final class SignShopPlugin extends JavaPlugin implements Listener, Comman
     private void help(Player p) {
         msg(p,"/sign_shop create | info | item | amount <n> | price <n>");
         msg(p,"/sign_shop addmember <player> | removemember <player>");
+        msg(p,"/ss hologram <on|off> | /ss reload (admin)");
         msg(p,"/sign_shop addcoowner <player> | removecoowner <player> | transfer <player> | delete");
         msg(p,"/sign_shop admin");
     }
@@ -274,31 +285,108 @@ public final class SignShopPlugin extends JavaPlugin implements Listener, Comman
     private void refreshSign(Shop s) {
         Location l=loc(s,true);if(l==null||!(l.getBlock().getState() instanceof Sign sign))return;
         String[] lines={color(getConfig().getString(hasStock(s)?"sign.available-text":"sign.unavailable-text",hasStock(s)?"&aAVAILABLE":"&cOUT OF STOCK")),
-                ChatColor.WHITE+s.ownerName,ChatColor.YELLOW+s.item.getType().name()+" x"+s.amount,ChatColor.GREEN.toString()+s.price+" Diamonds"};
+                color(getConfig().getString("sign.owner-format","&f{owner}").replace("{owner}",s.ownerName)),
+                color(getConfig().getString("sign.item-format","&e{item} x{amount}").replace("{item}",s.item.getType().name()).replace("{amount}",String.valueOf(s.amount))),
+                color(getConfig().getString("sign.price-color","&b"))+getConfig().getString("sign.price-format","{price} Diamonds").replace("{price}",String.valueOf(s.price)).replace("{amount}",String.valueOf(s.amount))};
         boolean changed=false;for(int i=0;i<4;i++)if(!Objects.equals(sign.getLine(i),lines[i])){sign.setLine(i,lines[i]);changed=true;}
         if(changed)sign.update(true,false);
     }
     private String hologramText(Shop s){
-        String itemColor=getConfig().getString("hologram.item-name-color","&e");
-        String priceColor=getConfig().getString("hologram.price-color","&a");
-        return color(itemColor)+itemDisplayName(s)+"\n"+color(priceColor)+s.price+" $ per "+s.amount;
+        return color(getConfig().getString("hologram.price-color","&b"))+
+                getConfig().getString("hologram.price-format","{price} $ per {amount}")
+                        .replace("{price}",String.valueOf(s.price))
+                        .replace("{amount}",String.valueOf(s.amount));
+    }
+    private NamespacedKey hologramTypeKey(){return new NamespacedKey(this,"hologram_type");}
+    private boolean tagged(org.bukkit.entity.Entity entity,Shop s,String type){
+        var pdc=entity.getPersistentDataContainer();
+        return pdc.has(hologramKey(),org.bukkit.persistence.PersistentDataType.LONG)
+                && Objects.equals(pdc.get(hologramKey(),org.bukkit.persistence.PersistentDataType.LONG),s.id)
+                && type.equals(pdc.get(hologramTypeKey(),org.bukkit.persistence.PersistentDataType.STRING));
+    }
+    private List<org.bukkit.entity.Entity> hologramEntities(Shop s){
+        Location base=loc(s,false);if(base==null)return Collections.emptyList();
+        Chunk chunk=base.getWorld().getChunkAt(base.getBlockX()>>4,base.getBlockZ()>>4);
+        List<org.bukkit.entity.Entity> found=new ArrayList<>();
+        for(org.bukkit.entity.Entity entity:chunk.getEntities())if(tagged(entity,s,"item")||tagged(entity,s,"price"))found.add(entity);
+        return found;
+    }
+    private void refreshVisuals(Shop s){refreshSign(s);refreshHologram(s);}
+    private void refreshSign(Shop s) {
+        Location l=loc(s,true);if(l==null||!(l.getBlock().getState() instanceof Sign sign))return;
+        boolean stock=hasStock(s);
+        String[] lines={color(getConfig().getString(stock?"sign.available-text":"sign.unavailable-text",stock?"&aAVAILABLE":"&cOUT OF STOCK")),
+                color(getConfig().getString("sign.owner-format","&f{owner}").replace("{owner}",s.ownerName)),
+                color(getConfig().getString("sign.item-format","&e{item} x{amount}").replace("{item}",s.item.getType().name()).replace("{amount}",String.valueOf(s.amount))),
+                color(getConfig().getString("sign.price-color","&b"))+getConfig().getString("sign.price-format","{price} Diamonds").replace("{price}",String.valueOf(s.price)).replace("{amount}",String.valueOf(s.amount))};
+        boolean changed=false;for(int i=0;i<4;i++)if(!Objects.equals(sign.getLine(i),lines[i])){sign.setLine(i,lines[i]);changed=true;}
+        if(changed)sign.update(true,false);
     }
     private void refreshHologram(Shop s){
-        if(!getConfig().getBoolean("hologram.enabled",true)){removeHologram(s);return;}
+        if(!s.hologramEnabled||!getConfig().getBoolean("hologram.enabled",true)){removeHologram(s);return;}
         Location base=loc(s,false);if(base==null)return;
-        World world=base.getWorld();Chunk chunk=world.getChunkAt(base.getBlockX()>>4,base.getBlockZ()>>4);
-        TextDisplay found=null;NamespacedKey key=hologramKey();
-        for(org.bukkit.entity.Entity entity:chunk.getEntities())if(entity instanceof TextDisplay display&&display.getPersistentDataContainer().has(key,org.bukkit.persistence.PersistentDataType.LONG)&&display.getPersistentDataContainer().get(key,org.bukkit.persistence.PersistentDataType.LONG)==s.id){
-            if(found==null)found=display;else display.remove();
+        World world=base.getWorld();Location itemAt=base.clone().add(0.5,getConfig().getDouble("hologram.item-height",1.15),0.5);
+        Location priceAt=base.clone().add(0.5,getConfig().getDouble("hologram.price-height",1.95),0.5);
+        ItemDisplay itemDisplay=null;TextDisplay priceDisplay=null;
+        for(org.bukkit.entity.Entity entity:hologramEntities(s)){
+            if(tagged(entity,s,"item")&&entity instanceof ItemDisplay d){if(itemDisplay==null)itemDisplay=d;else d.remove();}
+            if(tagged(entity,s,"price")&&entity instanceof TextDisplay d){if(priceDisplay==null)priceDisplay=d;else d.remove();}
         }
-        Location at=base.clone().add(0.5,1.35,0.5);String text=hologramText(s);
-        if(found==null){found=world.spawn(at,TextDisplay.class,display->{display.getPersistentDataContainer().set(key,org.bukkit.persistence.PersistentDataType.LONG,s.id);display.setBillboard(org.bukkit.entity.Display.Billboard.CENTER);display.setAlignment(TextDisplay.TextAlignment.CENTER);display.setSeeThrough(true);display.setShadowed(true);display.setDefaultBackground(false);display.setPersistent(true);display.setInvulnerable(true);display.setGravity(false);display.setText(text);});}
-        else {if(!found.getText().equals(text))found.setText(text);if(found.getLocation().distanceSquared(at)>0.01)found.teleport(at);}
+        final NamespacedKey idKey=hologramKey(),typeKey=hologramTypeKey();
+        if(itemDisplay==null)itemDisplay=world.spawn(itemAt,ItemDisplay.class,d->{
+            d.getPersistentDataContainer().set(idKey,org.bukkit.persistence.PersistentDataType.LONG,s.id);
+            d.getPersistentDataContainer().set(typeKey,org.bukkit.persistence.PersistentDataType.STRING,"item");
+            d.setItemStack(s.item.clone());d.setItemDisplayTransform(ItemDisplay.ItemDisplayTransform.FIXED);
+            d.setBillboard(Display.Billboard.FIXED);d.setRotation(0f,0f);d.setViewRange((float)getConfig().getDouble("hologram.view-range",1.0));
+            d.setPersistent(true);d.setInvulnerable(true);d.setGravity(false);d.setVisibleByDefault(false);
+        });
+        else {itemDisplay.setItemStack(s.item.clone());if(itemDisplay.getLocation().distanceSquared(itemAt)>0.01)itemDisplay.teleport(itemAt);}
+        if(priceDisplay==null)priceDisplay=world.spawn(priceAt,TextDisplay.class,d->{
+            d.getPersistentDataContainer().set(idKey,org.bukkit.persistence.PersistentDataType.LONG,s.id);
+            d.getPersistentDataContainer().set(typeKey,org.bukkit.persistence.PersistentDataType.STRING,"price");
+            d.setBillboard(Display.Billboard.FIXED);d.setRotation(0f,0f);d.setAlignment(TextDisplay.TextAlignment.CENTER);
+            d.setSeeThrough(false);d.setShadowed(true);d.setDefaultBackground(false);d.setPersistent(true);d.setInvulnerable(true);d.setGravity(false);
+            d.setViewRange((float)getConfig().getDouble("hologram.view-range",1.0));d.setVisibleByDefault(false);d.setText(hologramText(s));
+        });
+        else {if(!priceDisplay.getText().equals(hologramText(s)))priceDisplay.setText(hologramText(s));if(priceDisplay.getLocation().distanceSquared(priceAt)>0.01)priceDisplay.teleport(priceAt);}
+        itemDisplay.setVisibleByDefault(false);priceDisplay.setVisibleByDefault(false);
+    }
+    private boolean canSeeHologram(Player player,Location target){
+        Location eye=player.getEyeLocation();double distance=eye.distance(target);
+        if(distance>getConfig().getDouble("hologram.max-distance",10.0))return false;
+        Vector direction=target.toVector().subtract(eye.toVector());
+        if(direction.lengthSquared()<0.0001)return true;
+        var hit=player.getWorld().rayTraceBlocks(eye,direction.normalize(),distance,FluidCollisionMode.NEVER,true);
+        return hit==null||hit.getHitPosition().distanceSquared(eye.toVector())>=Math.max(0,distance-0.25)*Math.max(0,distance-0.25);
+    }
+    private void updateHologramVisibility(Shop s){
+        List<org.bukkit.entity.Entity> entities=hologramEntities(s);if(entities.isEmpty())return;
+        Location target=loc(s,false);if(target==null)return;target.add(0.5,getConfig().getDouble("hologram.item-height",1.15),0.5);
+        boolean enabled=s.hologramEnabled&&getConfig().getBoolean("hologram.enabled",true);
+        for(Player player:Bukkit.getOnlinePlayers()){
+            boolean visible=enabled&&player.getWorld().equals(target.getWorld())&&canSeeHologram(player,target);
+            for(org.bukkit.entity.Entity entity:entities){if(visible)player.showEntity(this,entity);else player.hideEntity(this,entity);}
+        }
     }
     private void removeHologram(Shop s){
-        Location base=loc(s,false);if(base==null)return;
-        NamespacedKey key=hologramKey();Chunk chunk=base.getWorld().getChunkAt(base.getBlockX()>>4,base.getBlockZ()>>4);
-        for(org.bukkit.entity.Entity entity:chunk.getEntities())if(entity instanceof TextDisplay display&&display.getPersistentDataContainer().has(key,org.bukkit.persistence.PersistentDataType.LONG)&&display.getPersistentDataContainer().get(key,org.bukkit.persistence.PersistentDataType.LONG)==s.id)display.remove();
+        for(org.bukkit.entity.Entity entity:hologramEntities(s))entity.remove();
+    }
+    private void reloadPluginConfig(Player p){
+        if(!p.hasPermission("signshop.admin")){msg(p,"You do not have permission.");return;}
+        reloadConfig();cooldownSeconds=getConfig().getLong("shops.cooldown.seconds",0);
+        for(Shop shop:shops.values())refreshVisuals(shop);
+        msg(p,color(getConfig().getString("messages.reload-success","&aSignShop configuration reloaded.")));
+    }
+    private void hologramCommand(Player p,String[] a){
+        if(a.length!=2||!(a[1].equalsIgnoreCase("on")||a[1].equalsIgnoreCase("off"))){msg(p,"Usage: /ss hologram <on|off>");return;}
+        Shop shop=targeted(p);if(shop==null){msg(p,"Look at the sign of the shop you want to change.");return;}
+        if(!p.hasPermission("signshop.admin")&&!shop.owner.equals(p.getUniqueId())){msg(p,"Only the shop Owner or an admin can change its hologram.");return;}
+        boolean enabled=a[1].equalsIgnoreCase("on");shop.hologramEnabled=enabled;
+        try(PreparedStatement ps=db.prepareStatement("INSERT INTO signshop_holograms_v1(shop_id,enabled) VALUES(?,?) ON DUPLICATE KEY UPDATE enabled=VALUES(enabled)")){
+            ps.setLong(1,shop.id);ps.setBoolean(2,enabled);ps.executeUpdate();
+        }catch(SQLException ex){shop.hologramEnabled=!enabled;msg(p,"Could not save hologram setting.");return;}
+        if(enabled)refreshHologram(shop);else removeHologram(shop);
+        msg(p,color(getConfig().getString(enabled?"messages.hologram-enabled":"messages.hologram-disabled",enabled?"&aHologram enabled.":"&cHologram disabled.")));
     }
 
     @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=true)
@@ -401,12 +489,14 @@ public final class SignShopPlugin extends JavaPlugin implements Listener, Comman
         }
     }
     private List<String> completions(String[] a) {
-        if(a.length==1)return Arrays.asList("create","info","item","amount","price","addmember","removemember","addcoowner","removecoowner","transfer","delete","admin");
+        if(a.length==1)return Arrays.asList("create","info","item","amount","price","hologram","reload","addmember","removemember","addcoowner","removecoowner","transfer","delete","admin");
+        if(a.length==2&&a[0].equalsIgnoreCase("hologram"))return Arrays.asList("on","off");
         if(a.length==2&&a[0].equalsIgnoreCase("admin"))return Arrays.asList("price","cooldown","stats","history","delete");
         return Collections.emptyList();
     }
 
     private static final class Shop {
+        boolean hologramEnabled=true;
         final long id; final String containerKey,signKey,world; final int sx,sy,sz,cx,cy,cz;
         UUID owner; String ownerName; ItemStack item; int amount; long price;
         Shop(long id,String containerKey,String signKey,String world,int sx,int sy,int sz,int cx,int cy,int cz,UUID owner,String ownerName,ItemStack item,int amount,long price){
