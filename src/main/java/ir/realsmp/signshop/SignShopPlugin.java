@@ -311,10 +311,11 @@ public final class SignShopPlugin extends JavaPlugin implements Listener, Comman
     private void refreshSign(Shop s) {
         Location l=loc(s,true);if(l==null||!(l.getBlock().getState() instanceof Sign sign))return;
         boolean stock=hasStock(s);
-        String[] lines={color(getConfig().getString(stock?"sign.available-text":"sign.unavailable-text",stock?"&aAVAILABLE":"&cOUT OF STOCK")),
-                color(getConfig().getString("sign.owner-format","&f{owner}").replace("{owner}",s.ownerName)),
-                color(getConfig().getString("sign.item-format","&e{item} x{amount}").replace("{item}",s.item.getType().name()).replace("{amount}",String.valueOf(s.amount))),
-                color(getConfig().getString("sign.price-color","&b"))+getConfig().getString("sign.price-format","{price} Diamonds").replace("{price}",String.valueOf(s.price)).replace("{amount}",String.valueOf(s.amount))};
+        // Keep sign text unformatted so vanilla dye items control its native text color.
+        String[] lines={ChatColor.stripColor(color(getConfig().getString(stock?"sign.available-text":"sign.unavailable-text",stock?"AVAILABLE":"OUT OF STOCK"))),
+                ChatColor.stripColor(color(getConfig().getString("sign.owner-format","{owner}").replace("{owner}",s.ownerName))),
+                ChatColor.stripColor(color(getConfig().getString("sign.item-format","{item} x{amount}").replace("{item}",s.item.getType().name()).replace("{amount}",String.valueOf(s.amount)))),
+                ChatColor.stripColor(color(getConfig().getString("sign.price-format","{price} Diamonds").replace("{price}",String.valueOf(s.price)).replace("{amount}",String.valueOf(s.amount))))};
         boolean changed=false;for(int i=0;i<4;i++)if(!Objects.equals(sign.getLine(i),lines[i])){sign.setLine(i,lines[i]);changed=true;}
         if(changed)sign.update(true,false);
     }
@@ -392,45 +393,14 @@ public final class SignShopPlugin extends JavaPlugin implements Listener, Comman
         Shop signShop=bySign(b);
         if(signShop!=null){
             if(e.getHand()!=org.bukkit.inventory.EquipmentSlot.HAND)return;
-            ItemStack held=p.getInventory().getItemInMainHand();
-            if(handleSignAppearance(p,signShop,held)) {e.setCancelled(true);return;}
+            Material held=p.getInventory().getItemInMainHand().getType();
+            // Let Minecraft handle sign dyes and glow ink exactly as it does for ordinary signs.
+            // Do not cancel these interactions and do not consume the items ourselves.
+            if(held.name().endsWith("_DYE")||held==Material.GLOW_INK_SAC||held==Material.INK_SAC)return;
             e.setCancelled(true);purchase(p,signShop);return;
         }
         Shop chestShop=byContainer(b);
         if(chestShop!=null&&!p.hasPermission("signshop.admin")&&role(chestShop,p.getUniqueId()).equals("NONE")){e.setCancelled(true);msg(p,"This shop container is protected.");}
-    }
-    private boolean handleSignAppearance(Player player,Shop shop,ItemStack held){
-        if(held==null||held.getType().isAir())return false;
-        Material type=held.getType();DyeColor dye=null;boolean glowChange=false;boolean glowing=false;
-        if(type.name().endsWith("_DYE")){
-            try{dye=DyeColor.valueOf(type.name().substring(0,type.name().length()-4));}catch(IllegalArgumentException ignored){return false;}
-        }else if(type==Material.GLOW_INK_SAC){glowChange=true;glowing=true;}
-        else if(type==Material.INK_SAC){glowChange=true;glowing=false;}
-        else return false;
-        if(!getConfig().getBoolean("sign.customization.enabled",true)
-                ||(dye!=null&&!getConfig().getBoolean("sign.customization.allow-dye",true))
-                ||(glowChange&&!getConfig().getBoolean("sign.customization.allow-glow-ink",true))){
-            msg(player,"Sign appearance customization is disabled.");return true;
-        }
-        if(!player.hasPermission("signshop.admin")&&!shop.owner.equals(player.getUniqueId())){
-            msg(player,"Only the shop Owner or an admin can change this sign.");return true;
-        }
-        String previousColor=shop.signDyeColor;boolean previousGlow=shop.signGlowing;
-        if(dye!=null)shop.signDyeColor=dye.name();else shop.signGlowing=glowing;
-        try(PreparedStatement ps=db.prepareStatement("INSERT INTO signshop_sign_style_v1(shop_id,dye_color,glowing) VALUES(?,?,?) ON DUPLICATE KEY UPDATE dye_color=VALUES(dye_color),glowing=VALUES(glowing)")){
-            ps.setLong(1,shop.id);ps.setString(2,shop.signDyeColor);ps.setBoolean(3,shop.signGlowing);ps.executeUpdate();
-        }catch(SQLException ex){
-            shop.signDyeColor=previousColor;shop.signGlowing=previousGlow;
-            msg(player,"Could not save sign appearance.");getLogger().warning("Could not save sign style: "+ex.getMessage());return true;
-        }
-        if(!player.getGameMode().equals(GameMode.CREATIVE)){
-            held.setAmount(held.getAmount()-1);
-            player.getInventory().setItemInMainHand(held.getAmount()<=0?null:held);
-        }
-        refreshSign(shop);
-        String message=dye!=null?"messages.sign-dyed":"messages.sign-glow-changed";
-        msg(player,color(getConfig().getString(message,dye!=null?"&aSign color changed.":"&aSign glow updated.")));
-        return true;
     }
     private void purchase(Player buyer,Shop s) {
         if(role(s,buyer.getUniqueId()).equals("OWNER")||role(s,buyer.getUniqueId()).equals("COOWNER")||role(s,buyer.getUniqueId()).equals("MEMBER")){msg(buyer,"Your shop team cannot buy from this shop.");return;}
