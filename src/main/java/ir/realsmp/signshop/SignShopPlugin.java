@@ -133,25 +133,21 @@ public final class SignShopPlugin extends JavaPlugin implements Listener, Comman
         return true;
     }
 
-    private void help(Player p) {
-        msg(p,"/sign_shop create | info | item | amount <n> | price <n>");
-        msg(p,"/sign_shop addmember <player> | removemember <player>");
-        msg(p,"/ss hologram <on|off> | /ss reload (admin)");
-        msg(p,"/sign_shop addcoowner <player> | removecoowner <player> | transfer <player> | delete");
-        msg(p,"/sign_shop admin");
-    }
+    private void help(Player p) { sendConfiguredLines(p,"messages.help"); }
     private void adminHelp(Player p) {
         msg(p,"Admin: /sign_shop admin price <min> <max>");
         msg(p,"Admin: /sign_shop admin cooldown <seconds> | delete <shopId>");
         msg(p,"Admin: /sign_shop admin stats <player> | history <player>");
     }
     private void msg(CommandSender p,String s){p.sendMessage(color(getConfig().getString("messages.prefix","&d[SignShop] &f"))+s);}
+    private void sendConfiguredLines(Player p,String path){for(String line:getConfig().getStringList(path))msg(p,line);}
     private Shop targeted(Player p) {
         var hit=p.rayTraceBlocks(7);
         if(hit==null||hit.getHitBlock()==null)return null;
         Block b=hit.getHitBlock();
         Shop s=bySign(b);
         if(s==null) for(BlockFace f:BlockFace.values()) { s=bySign(b.getRelative(f)); if(s!=null)break; }
+        if(s==null)sendConfiguredLines(p,"messages.no-shop-target");
         return s;
     }
     private Block targetSign(Player p) {
@@ -160,14 +156,14 @@ public final class SignShopPlugin extends JavaPlugin implements Listener, Comman
     }
     private void create(Player p) {
         Block signBlock=targetSign(p);
-        if(signBlock==null||!(signBlock.getState() instanceof Sign)) {msg(p,"Look directly at a sign attached to a chest or barrel.");return;}
+        if(signBlock==null||!(signBlock.getState() instanceof Sign)) {sendConfiguredLines(p,"messages.create-look-at-sign");return;}
         Block container=null;
         for(BlockFace f:BlockFace.values()) { Block n=signBlock.getRelative(f); if(n.getState() instanceof Container){container=n;break;} }
         if(container==null){msg(p,"The sign must be attached to a chest or barrel.");return;}
         if(!(container.getState() instanceof Chest || container.getType()==Material.BARREL)){msg(p,"Only chests and barrels are supported.");return;}
         if(bySign(signBlock)!=null||byContainer(container)!=null){msg(p,"This sign or container already belongs to a shop.");return;}
         ItemStack held=p.getInventory().getItemInMainHand();
-        if(held.getType().isAir()){msg(p,"Hold the item you want to sell, then run this command.");return;}
+        if(held.getType().isAir()){sendConfiguredLines(p,"messages.create-hold-item");return;}
         int limit=shopLimit(p);
         long owned=shops.values().stream().filter(s->s.owner.equals(p.getUniqueId())).count();
         if(owned>=limit&&!p.hasPermission("signshop.admin")){msg(p,"Your shop limit is "+limit+".");return;}
@@ -191,9 +187,44 @@ public final class SignShopPlugin extends JavaPlugin implements Listener, Comman
         return n;
     }
     private void info(Player p) {
-        Shop s=targeted(p); if(s==null){msg(p,"Look at one of your shop signs.");return;}
-        msg(p,"Shop #"+s.id+" | Owner: "+s.ownerName+" | Item: "+s.item.getType()+" | Bundle: "+s.amount+" | Price: "+s.price+" Diamonds");
-        msg(p,"Your role: "+role(s,p.getUniqueId()));
+        Shop s=targeted(p); if(s==null)return;
+        sendShopInfo(p,s);
+    }
+    private void sendShopInfo(Player p,Shop s) {
+        Location containerLoc=loc(s,false);
+        int stock=0;
+        if(containerLoc!=null&&containerLoc.getBlock().getState() instanceof Container container)
+            for(ItemStack stack:container.getInventory().getContents())if(stack!=null&&stack.isSimilar(s.item))stock+=stack.getAmount();
+        String itemName=itemDisplayName(s),enchants="None";
+        ItemMeta meta=s.item.getItemMeta();
+        if(meta!=null&&meta.hasEnchants()) {
+            List<String> values=new ArrayList<>();
+            meta.getEnchants().forEach((enchantment,level)->values.add(prettyKey(enchantment.getKey().getKey())+" "+roman(level)));
+            enchants=String.join(", ",values);
+        }
+        Map<String,String> values=new LinkedHashMap<>();
+        values.put("{owner}",s.ownerName);values.put("{item}",itemName);values.put("{type}",prettyKey(s.item.getType().name()));
+        values.put("{stock}",String.valueOf(stock));values.put("{amount}",String.valueOf(s.amount));values.put("{price}",String.valueOf(s.price));
+        values.put("{price_each}",String.format(Locale.US,"%.2f",(double)s.price/s.amount));values.put("{enchants}",enchants);
+        values.put("{shop_id}",String.valueOf(s.id));values.put("{role}",role(s,p.getUniqueId()));
+        for(String line:getConfig().getStringList("messages.shop-info"))p.sendMessage(color(replacePlaceholders(line,values)));
+    }
+    private String replacePlaceholders(String line,Map<String,String> values) {
+        String out=line;for(var entry:values.entrySet())out=out.replace(entry.getKey(),entry.getValue());return out;
+    }
+    private String prettyKey(String raw) {
+        String[] parts=raw.toLowerCase(Locale.ROOT).replace('_',' ').split(" ");
+        StringBuilder out=new StringBuilder();
+        for(String part:parts)if(!part.isEmpty())out.append(Character.toUpperCase(part.charAt(0))).append(part.substring(1)).append(' ');
+        return out.toString().trim();
+    }
+    private String roman(int number) {
+        if(number<=0)return String.valueOf(number);
+        int[] nums={1000,900,500,400,100,90,50,40,10,9,5,4,1};
+        String[] symbols={"M","CM","D","CD","C","XC","L","XL","X","IX","V","IV","I"};
+        StringBuilder out=new StringBuilder();
+        for(int i=0;i<nums.length;i++)while(number>=nums[i]){out.append(symbols[i]);number-=nums[i];}
+        return out.toString();
     }
     private String role(Shop s,UUID id) {
         if(s.owner.equals(id))return "OWNER";
@@ -390,14 +421,18 @@ public final class SignShopPlugin extends JavaPlugin implements Listener, Comman
 
     @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=true)
     public void interact(PlayerInteractEvent e) {
-        if(e.getAction()!=org.bukkit.event.block.Action.RIGHT_CLICK_BLOCK||e.getClickedBlock()==null)return;
+        if(e.getClickedBlock()==null)return;
         Player p=e.getPlayer();Block b=e.getClickedBlock();
+        if(e.getAction()==org.bukkit.event.block.Action.LEFT_CLICK_BLOCK) {
+            Shop clickedShop=bySign(b);
+            if(clickedShop!=null&&e.getHand()==org.bukkit.inventory.EquipmentSlot.HAND)sendShopInfo(p,clickedShop);
+            return;
+        }
+        if(e.getAction()!=org.bukkit.event.block.Action.RIGHT_CLICK_BLOCK)return;
         Shop signShop=bySign(b);
         if(signShop!=null){
             if(e.getHand()!=org.bukkit.inventory.EquipmentSlot.HAND)return;
             Material held=p.getInventory().getItemInMainHand().getType();
-            // Let Minecraft handle sign dyes and glow ink exactly as it does for ordinary signs.
-            // Do not cancel these interactions and do not consume the items ourselves.
             if(held.name().endsWith("_DYE")||held==Material.GLOW_INK_SAC||held==Material.INK_SAC)return;
             e.setCancelled(true);purchase(p,signShop);return;
         }
