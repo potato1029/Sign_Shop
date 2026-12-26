@@ -23,6 +23,10 @@ sign:
   item-format: "&e{item} x{amount}"
   price-color: "&b"
   price-format: "{price} Diamonds"
+  customization:
+    enabled: true
+    allow-dye: true
+    allow-glow-ink: true
 
 # Hologram above each shop chest/barrel.
 hologram:
@@ -44,3 +48,5 @@ messages:
   reload-success: "&aSignShop configuration reloaded."
   hologram-enabled: "&aHologram enabled for this shop."
   hologram-disabled: "&cHologram disabled for this shop."
+  sign-dyed: "&aSign text color changed."
+  sign-glow-changed: "&aSign glow updated."
