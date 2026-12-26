@@ -1,33 +1,27 @@
-# REAL SMP - SignShop
+# REAL SMP SignShop
 
-Initial project scaffold for Paper 1.21.11 / Java 21+ with MariaDB persistence.
+Independent Paper 1.21.11 plugin. It does not depend on Diamond Economy; it hooks the active Vault Economy provider at runtime. When Diamond Economy is installed and registered as the Vault provider, SignShop uses its virtual balances automatically.
 
-## Build locally
+## Commands
+- `/sign_shop` - help
+- `/sign_shop create` - look at a sign attached to a chest/barrel while holding the product
+- `/sign_shop item`, `amount <n>`, `price <n>`, `info`
+- `addmember <player>`, `removemember <player>`
+- `addcoowner <player>`, `removecoowner <player>`
+- `transfer <player>`, `delete`
+- `/sign_shop admin`, `admin cooldown <seconds>`, `admin price <min> <max>`
+- `admin stats <player>`, `admin history <player>`, `admin delete <shopId>`
 
-Requires JDK 21+ and Gradle. From the project root:
+## Permissions
+- `signshop.admin` is an explicit permission (not granted to OP automatically).
+- `signshop.limit.3`, `.5`, `.10`, or `signshop.limit.unlimited` controls shop limits. Highest numeric permission wins.
+- Default shop limit is 3.
 
-```powershell
-gradle build
-```
+## Economy
+Vault must be installed and provide an Economy service. Diamond Economy can be installed independently later and register as Vault provider. Buyer is charged virtual balance; physical Diamonds are inserted into the shop container as seller proceeds.
 
-The shaded plugin jar will be at `build/libs/SignShop-0.1.0-SNAPSHOT.jar`.
+## Build
+GitHub Actions builds a shaded JAR with the MariaDB JDBC driver. Download the `SignShop-jar` artifact from the Actions run for this branch.
 
-## Build on GitHub Actions
-
-Push this project to a GitHub repository. The workflow at `.github/workflows/build.yml` builds the plugin on every push and pull request. Open the repository's **Actions** tab, open the latest successful run, and download the `SignShop-jar` artifact.
-
-## Cooldown behavior
-
-Cooldown is disabled by default (`enabled: false`, `seconds: 0`). Only players with `signshop.admin` can change it with `/sign shop admin cooldown <seconds>`. Use `0` to disable it. The purchase listener will consume this setting when purchase processing is implemented.
-
-## Install
-
-1. Build the project.
-2. Copy the jar into the SMP server's `plugins` folder.
-3. Start once to generate `plugins/SignShop/config.yml`.
-4. Set the MariaDB password in that config (do not share it in chat).
-5. Restart the server.
-
-## Current stage
-
-This is the foundation, not a finished production plugin yet. It creates separate MariaDB tables for shops, roles and permanent transaction history; defines the configuration and permission model; and establishes the plugin entry points. Shop registration, Vault/Diamond Economy purchase transactions, full shop-role persistence, sign rendering, statistics commands and robust atomic inventory handling are the next implementation stage.
+## Important beta notes
+This branch is an initial functional beta, not yet production-certified. Test on a backup server first. Transaction log failure refunds the Vault withdrawal, but cross-plugin database operations cannot provide a true distributed transaction. This beta currently supports chest/barrel containers and a directly adjacent sign. Review purchase and protection behavior before public deployment.
