@@ -51,3 +51,53 @@ messages:
   hologram-disabled: "&cHologram disabled for this shop."
   sign-dyed: "&aSign text color changed."
   sign-glow-changed: "&aSign glow updated."
+
+  # Sent when a player uses /ss with no arguments.
+  help:
+    - "&8&m----------------------------------------"
+    - "&d&lREAL SMP &f» &bSignShop"
+    - "&7برای دیدن مشخصات فروشگاه، روی ساین آن &eچپ‌کلیک &7کن."
+    - "&7برای خرید، روی ساین &aراست‌کلیک &7کن."
+    - "&f/ss create &8- &7ساخت فروشگاه (آیتم در دستت باشد)"
+    - "&f/ss info &8- &7مشاهده مشخصات فروشگاهی که به آن نگاه می‌کنی"
+    - "&f/ss item &8- &7تغییر آیتم فروش"
+    - "&f/ss amount <تعداد> &8- &7تعیین تعداد هر بسته"
+    - "&f/ss price <قیمت> &8- &7تعیین قیمت هر بسته"
+    - "&f/ss reload &8- &7بارگذاری مجدد کانفیگ (ادمین)"
+    - "&8&m----------------------------------------"
+
+  # Shown when a command needs a shop but the player is not looking at its sign.
+  no-shop-target:
+    - "&c&lفروشگاهی انتخاب نشده!"
+    - "&7برای استفاده از این دستور، مستقیم به ساین فروشگاه نگاه کن."
+    - "&eراهنما: &f/ss &7برای مشاهده راهنمای دستورات."
+
+  create-look-at-sign:
+    - "&c&lنحوه ساخت فروشگاه"
+    - "&7اول یک ساین متصل به چست یا بشکه قرار بده."
+    - "&7سپس به همان ساین نگاه کن و دستور &a/ss create &7را بزن."
+    - "&7آیتمی که می‌خواهی بفروشی باید در دست اصلی‌ات باشد."
+
+  create-hold-item:
+    - "&c&lآیتمی در دستت نیست!"
+    - "&7اول آیتم موردنظر برای فروش را در دست اصلی بگیر."
+    - "&7بعد به ساین متصل به چست نگاه کن و &a/ss create &7را بزن."
+
+  # Available placeholders:
+  # {owner} {item} {type} {stock} {amount} {price} {price_each}
+  # {enchants} {shop_id} {role}
+  # {stock} = total matching items currently inside the shop chest.
+  # {amount} = number of items in one purchase bundle.
+  # {price} = price for one bundle; {price_each} = price per single item.
+  shop-info:
+    - "&8&m----------------------------------------"
+    - "&d&lREAL SMP &8» &fمشخصات فروشگاه"
+    - "&7فروشنده: &f{owner}"
+    - "&7نام آیتم: &e{item}"
+    - "&7نوع آیتم: &f{type}"
+    - "&7موجودی چست: &a{stock} &7عدد"
+    - "&7تعداد هر بسته: &b{amount} &7عدد"
+    - "&7قیمت هر بسته: &6{price} الماس"
+    - "&7قیمت هر عدد: &6{price_each} الماس"
+    - "&7انچنت‌ها: &d{enchants}"
+    - "&8&m----------------------------------------"
