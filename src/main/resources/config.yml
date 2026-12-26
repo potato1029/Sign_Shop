@@ -26,6 +26,8 @@ sign:
     enabled: true
     allow-dye: true
     allow-glow-ink: true
+  # Keep vanilla dye colors applied by players. Set false to force config colors on every refresh.
+  preserve-vanilla-dye: true
 
 # Floating shop displays
 hologram:
