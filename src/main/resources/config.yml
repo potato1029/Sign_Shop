@@ -52,6 +52,7 @@ hologram:
 # History shown by /ss admin history <player> [page].
 history:
   page-size: 8
+  date-format: "yyyy-MM-dd HH:mm:ss"
   # Older records created before item snapshots were added show the material name only.
 
 # Sign line formatting and vanilla dye/glow interaction.
@@ -64,7 +65,18 @@ messages:
   reload-success: "&aSignShop configuration reloaded."
   hologram-enabled: "&aHologram enabled for this shop."
   hologram-disabled: "&cPrice hologram disabled. Item hologram is still visible."
+  admin-help:
+    - "&8&m----------------------------------------"
+    - "&d&lREAL SMP &f» &bSignShop Admin"
+    - "&f/ss admin price <min> <max> &8- &7محدوده قیمت فروشگاه‌ها"
+    - "&f/ss admin cooldown <seconds> &8- &7تعیین کول‌داون"
+    - "&f/ss admin delete <shopId> &8- &7حذف فروشگاه"
+    - "&f/ss admin stats <player> &8- &7آمار فروش بازیکن"
+    - "&f/ss admin history <player> [page] &8- &7تاریخچه صفحه‌بندی‌شده خرید و فروش"
+    - "&8&m----------------------------------------"
   history:
+    action-buy: "BUY"
+    action-sell: "SELL"
     header: "<dark_gray><strikethrough>----------------------------------------</strikethrough></dark_gray>\n<gradient:#ff55cc:#ffffff><bold>REAL SMP</bold></gradient> <gray>»</gray> <white>تاریخچه بازیکن <yellow>{player}</yellow></white> <dark_gray>[صفحه {page}/{pages}]</dark_gray>"
     entry: "<dark_gray>#{id}</dark_gray> <white>{action}</white> <yellow>{item} x{quantity}</yellow> <gold>{price} الماس</gold> <gray>|</gray> <aqua>{buyer}</aqua> <gray>→</gray> <light_purple>{seller}</light_purple> <dark_gray>{date}</dark_gray>"
     footer: "<gray>صفحه {page}/{pages} • مجموع {total} تراکنش</gray>"
