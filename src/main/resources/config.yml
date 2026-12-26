@@ -14,125 +14,125 @@ shops:
   cooldown:
     seconds: 0
 
-# Text and colors printed on the physical sign.
-# Color codes: &0-&f, &l bold, &n underline, &o italic, &r reset.
+# Physical sign text. These values use Minecraft legacy color codes.
 sign:
-  available-text: "&aAVAILABLE"
-  unavailable-text: "&cOUT OF STOCK"
+  available-text: "&a&lAVAILABLE"
+  unavailable-text: "&c&lOUT OF STOCK"
   owner-format: "&f{owner}"
-  item-format: "&e{item} x{amount}"
-  price-color: "&b"
+  item-format: "&b{item} &7x&f{amount}"
+  price-color: "&6"
   price-format: "{price} Diamonds"
   customization:
     enabled: true
     allow-dye: true
     allow-glow-ink: true
 
-# Hologram above each shop chest/barrel.
+# Floating shop displays
 hologram:
   enabled: true
   max-distance: 10.0
   view-range: 1.0
   fixed-yaw: 0.0
-  # Item hologram is independent from the price text.
   item:
     enabled: true
     height: 1.15
     scale: 0.65
     display-transform: FIXED
-  # /ss hologram off only hides this price text; the 3D item remains visible.
+  # /ss hologram off hides only the price text. The 3D item stays visible.
   price:
     enabled: true
     height: 1.65
-    color: "<gradient:#ff55cc:#ffffff>"
-    format: "{price} $ per {amount}"
+    color: "<gradient:#ff65d4:#b58cff:#ffffff>"
+    format: "<bold>{price} Diamonds</bold> <dark_gray>•</dark_gray> <white>per {amount}</white>"
     shadow: true
     see-through: false
 
-# History shown by /ss admin history <player> [page].
+# Transaction history
 history:
   page-size: 8
   date-format: "yyyy-MM-dd HH:mm:ss"
-  # Older records created before item snapshots were added show the material name only.
 
-# Sign line formatting and vanilla dye/glow interaction.
-# Text supports legacy & color codes. Chat messages support legacy codes and MiniMessage tags.
-
-
-# Editable messages used by the new management commands.
+# All chat messages below support MiniMessage formatting and legacy color codes.
+# MiniMessage reference: https://docs.advntr.dev/minimessage/format.html
 messages:
-  prefix: "&d[SignShop] &f"
-  reload-success: "&aSignShop configuration reloaded."
-  hologram-enabled: "&aHologram enabled for this shop."
-  hologram-disabled: "&cPrice hologram disabled. Item hologram is still visible."
+  prefix: "<gradient:#ff65d4:#b58cff><bold>REAL SMP</bold></gradient> <dark_gray>»</dark_gray> <light_purple><bold>SignShop</bold></light_purple> <dark_gray>|</dark_gray> "
+  reload-success: "<green>Configuration reloaded successfully.</green>"
+  hologram-enabled: "<green>Price hologram enabled.</green> <gray>The item display is visible as usual.</gray>"
+  hologram-disabled: "<yellow>Price hologram disabled.</yellow> <gray>The 3D item display remains visible.</gray>"
+
   admin-help:
-    - "&8&m----------------------------------------"
-    - "&d&lREAL SMP &f» &bSignShop Admin"
-    - "&f/ss admin price <min> <max> &8- &7محدوده قیمت فروشگاه‌ها"
-    - "&f/ss admin cooldown <seconds> &8- &7تعیین کول‌داون"
-    - "&f/ss admin delete <shopId> &8- &7حذف فروشگاه"
-    - "&f/ss admin stats <player> &8- &7آمار فروش بازیکن"
-    - "&f/ss admin history <player> [page] &8- &7تاریخچه صفحه‌بندی‌شده خرید و فروش"
-    - "&8&m----------------------------------------"
+    - "<dark_gray><strikethrough>-----------------------------------------------</strikethrough></dark_gray>"
+    - "<gradient:#ff65d4:#b58cff><bold>ADMIN CONTROL PANEL</bold></gradient>"
+    - "<white>/ss admin price <min> <max></white> <dark_gray>—</dark_gray> <gray>Set the global shop price range.</gray>"
+    - "<white>/ss admin cooldown <seconds></white> <dark_gray>—</dark_gray> <gray>Set the shared shop cooldown.</gray>"
+    - "<white>/ss admin delete <shopId></white> <dark_gray>—</dark_gray> <gray>Delete a shop by its ID.</gray>"
+    - "<white>/ss admin stats <player></white> <dark_gray>—</dark_gray> <gray>View a player's sales statistics.</gray>"
+    - "<white>/ss admin history <player> [page]</white> <dark_gray>—</dark_gray> <gray>Browse a player's transaction history.</gray>"
+    - "<dark_gray><strikethrough>-----------------------------------------------</strikethrough></dark_gray>"
+
   history:
     action-buy: "BUY"
     action-sell: "SELL"
-    header: "<dark_gray><strikethrough>----------------------------------------</strikethrough></dark_gray>\n<gradient:#ff55cc:#ffffff><bold>REAL SMP</bold></gradient> <gray>»</gray> <white>تاریخچه بازیکن <yellow>{player}</yellow></white> <dark_gray>[صفحه {page}/{pages}]</dark_gray>"
-    entry: "<dark_gray>#{id}</dark_gray> <white>{action}</white> <yellow>{item} x{quantity}</yellow> <gold>{price} الماس</gold> <gray>|</gray> <aqua>{buyer}</aqua> <gray>→</gray> <light_purple>{seller}</light_purple> <dark_gray>{date}</dark_gray>"
-    footer: "<gray>صفحه {page}/{pages} • مجموع {total} تراکنش</gray>"
-    previous: "صفحه قبل"
-    next: "صفحه بعد"
+    header: "<dark_gray><strikethrough>-----------------------------------------------</strikethrough></dark_gray>\n<gradient:#ff65d4:#b58cff><bold>PLAYER TRANSACTION HISTORY</bold></gradient>\n<gray>Player:</gray> <white>{player}</white> <dark_gray>•</dark_gray> <gray>Page:</gray> <white>{page}/{pages}</white>"
+    entry: "<dark_gray>#{id}</dark_gray> <white>{action}</white> <gray>•</gray> <aqua>{item} x{quantity}</aqua> <gray>•</gray> <gold>{price} Diamonds</gold>\n<dark_gray>Buyer:</dark_gray> <aqua>{buyer}</aqua> <dark_gray>→ Seller:</dark_gray> <light_purple>{seller}</light_purple> <dark_gray>• {date}</dark_gray>"
+    footer: "<dark_gray>Page {page}/{pages} • {total} total transactions</dark_gray>"
+    previous: "<light_purple>« Previous</light_purple>"
+    next: "<light_purple>Next »</light_purple>"
     empty:
-      - "<yellow>هیچ تراکنشی برای این بازیکن ثبت نشده است.</yellow>"
-  sign-dyed: "&aSign text color changed."
-  sign-glow-changed: "&aSign glow updated."
+      - "<yellow>No transactions were found for this player.</yellow>"
 
-  # Sent when a player uses /ss with no arguments.
+  sign-dyed: "<green>Sign text color updated.</green>"
+  sign-glow-changed: "<green>Sign glow updated.</green>"
+
+  # Main /ss help menu
   help:
-    - "&8&m----------------------------------------"
-    - "&d&lREAL SMP &f» &bSignShop"
-    - "&7برای دیدن مشخصات فروشگاه، روی ساین آن &eچپ‌کلیک &7کن."
-    - "&7برای خرید، روی ساین &aراست‌کلیک &7کن."
-    - "&f/ss create &8- &7ساخت فروشگاه (آیتم در دستت باشد)"
-    - "&f/ss info &8- &7مشاهده مشخصات فروشگاهی که به آن نگاه می‌کنی"
-    - "&f/ss item &8- &7تغییر آیتم فروش"
-    - "&f/ss amount <تعداد> &8- &7تعیین تعداد هر بسته"
-    - "&f/ss price <قیمت> &8- &7تعیین قیمت هر بسته"
-    - "&f/ss reload &8- &7بارگذاری مجدد کانفیگ (ادمین)"
-    - "&8&m----------------------------------------"
+    - "<dark_gray><strikethrough>-----------------------------------------------</strikethrough></dark_gray>"
+    - "<gradient:#ff65d4:#b58cff><bold>SHOP COMMANDS</bold></gradient>"
+    - "<gray>Left-click a shop sign to inspect its details.</gray>"
+    - "<gray>Right-click a shop sign to purchase one bundle.</gray>"
+    - "<white>/ss create</white> <dark_gray>—</dark_gray> <gray>Create a shop (hold the item you want to sell).</gray>"
+    - "<white>/ss info</white> <dark_gray>—</dark_gray> <gray>View the shop you are looking at.</gray>"
+    - "<white>/ss item</white> <dark_gray>—</dark_gray> <gray>Change the shop product to the item in your hand.</gray>"
+    - "<white>/ss amount <amount></white> <dark_gray>—</dark_gray> <gray>Set the bundle size.</gray>"
+    - "<white>/ss price <amount></white> <dark_gray>—</dark_gray> <gray>Set the bundle price.</gray>"
+    - "<white>/ss hologram <on|off></white> <dark_gray>—</dark_gray> <gray>Toggle the price hologram.</gray>"
+    - "<white>/ss addmember <player></white> <dark_gray>—</dark_gray> <gray>Add a shop team member.</gray>"
+    - "<white>/ss addcoowner <player></white> <dark_gray>—</dark_gray> <gray>Add a co-owner.</gray>"
+    - "<white>/ss transfer <player></white> <dark_gray>—</dark_gray> <gray>Transfer shop ownership.</gray>"
+    - "<white>/ss reload</white> <dark_gray>—</dark_gray> <gray>Reload the configuration (admin).</gray>"
+    - "<dark_gray><strikethrough>-----------------------------------------------</strikethrough></dark_gray>"
 
-  # Shown when a command needs a shop but the player is not looking at its sign.
   no-shop-target:
-    - "&c&lفروشگاهی انتخاب نشده!"
-    - "&7برای استفاده از این دستور، مستقیم به ساین فروشگاه نگاه کن."
-    - "&eراهنما: &f/ss &7برای مشاهده راهنمای دستورات."
+    - "<red><bold>No shop selected.</bold></red>"
+    - "<gray>Look directly at a registered shop sign, then run the command again.</gray>"
+    - "<gray>Type <white>/ss</white> to view the command guide.</gray>"
 
   create-look-at-sign:
-    - "&c&lنحوه ساخت فروشگاه"
-    - "&7اول یک ساین متصل به چست یا بشکه قرار بده."
-    - "&7سپس به همان ساین نگاه کن و دستور &a/ss create &7را بزن."
-    - "&7آیتمی که می‌خواهی بفروشی باید در دست اصلی‌ات باشد."
+    - "<red><bold>Unable to create shop.</bold></red>"
+    - "<gray>Place a sign attached to a chest or barrel.</gray>"
+    - "<gray>Look directly at that sign and run <green>/ss create</green>.</gray>"
+    - "<gray>Hold the product you want to sell in your main hand.</gray>"
 
   create-hold-item:
-    - "&c&lآیتمی در دستت نیست!"
-    - "&7اول آیتم موردنظر برای فروش را در دست اصلی بگیر."
-    - "&7بعد به ساین متصل به چست نگاه کن و &a/ss create &7را بزن."
+    - "<red><bold>No product selected.</bold></red>"
+    - "<gray>Hold the item you want to sell in your main hand.</gray>"
+    - "<gray>Look at the shop sign and run <green>/ss create</green> again.</gray>"
 
-  # Available placeholders:
+  # Shop inspection placeholders:
   # {owner} {item} {type} {stock} {amount} {price} {price_each}
   # {enchants} {shop_id} {role}
-  # {stock} = total matching items currently inside the shop chest.
-  # {amount} = number of items in one purchase bundle.
-  # {price} = price for one bundle; {price_each} = price per single item.
+  # {stock} is the total number of exact matching items in the shop container.
+  # {amount} is the number of items in one bundle; {price} is the bundle price.
+  # {price_each} is the price per individual item.
   shop-info:
-    - "&8&m----------------------------------------"
-    - "&d&lREAL SMP &8» &fمشخصات فروشگاه"
-    - "&7فروشنده: &f{owner}"
-    - "&7نام آیتم: &e{item}"
-    - "&7نوع آیتم: &f{type}"
-    - "&7موجودی چست: &a{stock} &7عدد"
-    - "&7تعداد هر بسته: &b{amount} &7عدد"
-    - "&7قیمت هر بسته: &6{price} الماس"
-    - "&7قیمت هر عدد: &6{price_each} الماس"
-    - "&7انچنت‌ها: &d{enchants}"
-    - "&8&m----------------------------------------"
+    - "<dark_gray><strikethrough>-----------------------------------------------</strikethrough></dark_gray>"
+    - "<gradient:#ff65d4:#b58cff><bold>SHOP INFORMATION</bold></gradient> <dark_gray>• ID #{shop_id}</dark_gray>"
+    - "<gray>Owner:</gray> <white>{owner}</white> <dark_gray>•</dark_gray> <gray>Your role:</gray> <light_purple>{role}</light_purple>"
+    - "<gray>Product:</gray> <aqua>{item}</aqua>"
+    - "<gray>Item type:</gray> <white>{type}</white>"
+    - "<gray>Available stock:</gray> <green><bold>{stock}</bold></green> <gray>items</gray>"
+    - "<gray>Bundle size:</gray> <white>{amount}</white> <gray>items</gray>"
+    - "<gray>Bundle price:</gray> <gold><bold>{price}</bold> Diamonds</gold>"
+    - "<gray>Price per item:</gray> <gold>{price_each} Diamonds</gold>"
+    - "<gray>Enchantments:</gray> <light_purple>{enchants}</light_purple>"
+    - "<dark_gray><strikethrough>-----------------------------------------------</strikethrough></dark_gray>"
