@@ -400,16 +400,21 @@ public final class SignShopPlugin extends JavaPlugin implements Listener, Comman
         if(chestShop!=null&&!p.hasPermission("signshop.admin")&&role(chestShop,p.getUniqueId()).equals("NONE")){e.setCancelled(true);msg(p,"This shop container is protected.");}
     }
     private boolean handleSignAppearance(Player player,Shop shop,ItemStack held){
-        if(!getConfig().getBoolean("sign.customization.enabled",true)||held==null||held.getType().isAir())return false;
-        if(!player.hasPermission("signshop.admin")&&!shop.owner.equals(player.getUniqueId()))return false;
+        if(held==null||held.getType().isAir())return false;
         Material type=held.getType();DyeColor dye=null;boolean glowChange=false;boolean glowing=false;
         if(type.name().endsWith("_DYE")){
             try{dye=DyeColor.valueOf(type.name().substring(0,type.name().length()-4));}catch(IllegalArgumentException ignored){return false;}
         }else if(type==Material.GLOW_INK_SAC){glowChange=true;glowing=true;}
         else if(type==Material.INK_SAC){glowChange=true;glowing=false;}
         else return false;
-        if(dye!=null&&!getConfig().getBoolean("sign.customization.allow-dye",true))return false;
-        if(glowChange&&!getConfig().getBoolean("sign.customization.allow-glow-ink",true))return false;
+        if(!getConfig().getBoolean("sign.customization.enabled",true)
+                ||(dye!=null&&!getConfig().getBoolean("sign.customization.allow-dye",true))
+                ||(glowChange&&!getConfig().getBoolean("sign.customization.allow-glow-ink",true))){
+            msg(player,"Sign appearance customization is disabled.");return true;
+        }
+        if(!player.hasPermission("signshop.admin")&&!shop.owner.equals(player.getUniqueId())){
+            msg(player,"Only the shop Owner or an admin can change this sign.");return true;
+        }
         String previousColor=shop.signDyeColor;boolean previousGlow=shop.signGlowing;
         if(dye!=null)shop.signDyeColor=dye.name();else shop.signGlowing=glowing;
         try(PreparedStatement ps=db.prepareStatement("INSERT INTO signshop_sign_style_v1(shop_id,dye_color,glowing) VALUES(?,?,?) ON DUPLICATE KEY UPDATE dye_color=VALUES(dye_color),glowing=VALUES(glowing)")){
