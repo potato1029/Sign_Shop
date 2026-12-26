@@ -287,21 +287,6 @@ public final class SignShopPlugin extends JavaPlugin implements Listener, Comman
         return out.toString().trim();
     }
     private NamespacedKey hologramKey(){return new NamespacedKey(this,"shop_id");}
-    private void refreshVisuals(Shop s){refreshSign(s);refreshHologram(s);}
-    private void refreshSign(Shop s) {
-        Location l=loc(s,true);if(l==null||!(l.getBlock().getState() instanceof Sign sign))return;
-        String[] lines={color(getConfig().getString(hasStock(s)?"sign.available-text":"sign.unavailable-text",hasStock(s)?"&aAVAILABLE":"&cOUT OF STOCK")),
-                color(getConfig().getString("sign.owner-format","&f{owner}").replace("{owner}",s.ownerName)),
-                color(getConfig().getString("sign.item-format","&e{item} x{amount}").replace("{item}",s.item.getType().name()).replace("{amount}",String.valueOf(s.amount))),
-                color(getConfig().getString("sign.price-color","&b"))+getConfig().getString("sign.price-format","{price} Diamonds").replace("{price}",String.valueOf(s.price)).replace("{amount}",String.valueOf(s.amount))};
-        if(s.signDyeColor!=null)for(int i=0;i<lines.length;i++)lines[i]=ChatColor.stripColor(lines[i]);
-        boolean changed=false;for(int i=0;i<4;i++)if(!Objects.equals(sign.getLine(i),lines[i])){sign.setLine(i,lines[i]);changed=true;}
-        SignSide front=sign.getSide(Side.FRONT);
-        DyeColor desiredColor=s.signDyeColor==null?DyeColor.BLACK:DyeColor.valueOf(s.signDyeColor);
-        if(front.getColor()!=desiredColor){front.setColor(desiredColor);changed=true;}
-        if(front.isGlowingText()!=s.signGlowing){front.setGlowingText(s.signGlowing);changed=true;}
-        if(changed)sign.update(true,false);
-    }
     private String hologramText(Shop s){
         return color(getConfig().getString("hologram.price-color","&b"))+
                 getConfig().getString("hologram.price-format","{price} $ per {amount}")
