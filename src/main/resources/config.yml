@@ -5,6 +5,7 @@ database:
   username: realsmp
   password: "CHANGE_ME"
 
+# General shop rules
 shops:
   default-limit: 3
   price:
@@ -13,14 +14,33 @@ shops:
   cooldown:
     seconds: 0
 
-# Status shown on the first line of each shop sign.
-# Use Minecraft color codes with & (for example &a, &c, &e).
+# Text and colors printed on the physical sign.
+# Color codes: &0-&f, &l bold, &n underline, &o italic, &r reset.
 sign:
   available-text: "&aAVAILABLE"
   unavailable-text: "&cOUT OF STOCK"
+  owner-format: "&f{owner}"
+  item-format: "&e{item} x{amount}"
+  price-color: "&b"
+  price-format: "{price} Diamonds"
 
-# Floating TextDisplay hologram above each shop container.
+# Hologram above each shop chest/barrel.
 hologram:
   enabled: true
-  item-name-color: "&e"
-  price-color: "&a"
+  max-distance: 10.0
+  # Display entity view range multiplier. Player distance is separately limited above.
+  view-range: 1.0
+  # Fixed direction: 0 = south, 90 = west, 180 = north, 270 = east.
+  fixed-yaw: 0.0
+  item-height: 1.15
+  price-height: 1.95
+  price-color: "&b"
+  price-format: "{price} $ per {amount}"
+  # Actual 3D item model is shown; no item-name text is used.
+
+# Editable messages used by the new management commands.
+messages:
+  prefix: "&d[SignShop] &f"
+  reload-success: "&aSignShop configuration reloaded."
+  hologram-enabled: "&aHologram enabled for this shop."
+  hologram-disabled: "&cHologram disabled for this shop."
