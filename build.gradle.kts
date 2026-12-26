@@ -1,3 +1,4 @@
+```kotlin
 plugins {
     java
     id("com.gradleup.shadow") version "9.2.2"
@@ -25,9 +26,17 @@ tasks.withType<JavaCompile>().configureEach {
     options.release.set(21)
 }
 
-tasks.shadowJar {
-    archiveClassifier.set("")
-    relocate("org.mariadb", "ir.realsmp.signshop.libs.mariadb")
+// Disable normal JAR to prevent collision with Shadow JAR
+tasks.jar {
+    enabled = false
 }
 
-tasks.build { dependsOn(tasks.shadowJar) }
+tasks.shadowJar {
+    archiveClassifier.set("")
+    mergeServiceFiles()
+}
+
+tasks.build {
+    dependsOn(tasks.shadowJar)
+}
+```
