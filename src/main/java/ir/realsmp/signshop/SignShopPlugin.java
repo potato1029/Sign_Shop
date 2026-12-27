@@ -44,6 +44,8 @@ public final class SignShopPlugin extends JavaPlugin implements Listener, Comman
 
     @Override public void onEnable() {
         saveDefaultConfig();
+        getConfig().options().copyDefaults(true);
+        saveConfig();
         try {
             Class.forName("org.mariadb.jdbc.Driver");
             String url = "jdbc:mariadb://" + getConfig().getString("database.host","127.0.0.1") + ":" +
@@ -128,8 +130,8 @@ public final class SignShopPlugin extends JavaPlugin implements Listener, Comman
             case "hologram" -> hologramCommand(p,a);
             case "create" -> create(p);
             case "info" -> info(p);
-            case "price" -> { if(a.length!=2){msg(p,"Usage: /sign_shop price <amount>");break;} updatePrice(p,a[1]); }
-            case "amount" -> { if(a.length!=2){msg(p,"Usage: /sign_shop amount <amount>");break;} updateAmount(p,a[1]); }
+            case "price" -> { if(a.length!=2){msg(p,"Usage: /sign_shop price <amount>", "messages.custom.usage_sign_shop_price");break;} updatePrice(p,a[1]); }
+            case "amount" -> { if(a.length!=2){msg(p,"Usage: /sign_shop amount <amount>", "messages.custom.usage_sign_shop_amount");break;} updateAmount(p,a[1]); }
             case "item" -> updateItem(p);
             case "addmember" -> roleCommand(p,a,"MEMBER",true);
             case "removemember" -> roleCommand(p,a,"MEMBER",false);
@@ -190,7 +192,11 @@ public final class SignShopPlugin extends JavaPlugin implements Listener, Comman
             return Component.text(raw == null ? "" : raw);
         }
     }
-    private void msg(CommandSender p,String s){p.sendMessage(messageComponent(getConfig().getString("messages.prefix","&d[SignShop] &f")+s));}
+    private void msg(CommandSender p,String s){msg(p,s,null);}
+    private void msg(CommandSender p,String fallback,String path){
+        String text=path==null?fallback:getConfig().getString(path,fallback);
+        p.sendMessage(messageComponent(getConfig().getString("messages.prefix","&d[SignShop] &f")+text));
+    }
     private void sendConfiguredLines(Player p,String path){for(String line:getConfig().getStringList(path))msg(p,line);}
     private Shop targeted(Player p) {
         var hit=p.rayTraceBlocks(7);
@@ -210,9 +216,9 @@ public final class SignShopPlugin extends JavaPlugin implements Listener, Comman
         if(signBlock==null||!(signBlock.getState() instanceof Sign)) {sendConfiguredLines(p,"messages.create-look-at-sign");return;}
         Block container=null;
         for(BlockFace f:BlockFace.values()) { Block n=signBlock.getRelative(f); if(n.getState() instanceof Container){container=n;break;} }
-        if(container==null){msg(p,"The sign must be attached to a chest or barrel.");return;}
-        if(!(container.getState() instanceof Chest || container.getType()==Material.BARREL)){msg(p,"Only chests and barrels are supported.");return;}
-        if(bySign(signBlock)!=null||byContainer(container)!=null){msg(p,"This sign or container already belongs to a shop.");return;}
+        if(container==null){msg(p,"The sign must be attached to a chest or barrel.", "messages.custom.the_sign_must_be_attached_to_a_chest_or_barrel");return;}
+        if(!(container.getState() instanceof Chest || container.getType()==Material.BARREL)){msg(p,"Only chests and barrels are supported.", "messages.custom.only_chests_and_barrels_are_supported");return;}
+        if(bySign(signBlock)!=null||byContainer(container)!=null){msg(p,"This sign or container already belongs to a shop.", "messages.custom.this_sign_or_container_already_belongs_to_a_shop");return;}
         ItemStack held=p.getInventory().getItemInMainHand();
         if(held.getType().isAir()){sendConfiguredLines(p,"messages.create-hold-item");return;}
         int limit=shopLimit(p);
@@ -228,7 +234,7 @@ public final class SignShopPlugin extends JavaPlugin implements Listener, Comman
                 ps.setString(i++,held.getType().name());ps.setInt(i++,1);ps.setLong(i,1);ps.executeUpdate();
                 try(ResultSet rs=ps.getGeneratedKeys()){rs.next();Shop s=new Shop(rs.getLong(1),ck,sk,container.getWorld().getName(),signBlock.getX(),signBlock.getY(),signBlock.getZ(),container.getX(),container.getY(),container.getZ(),p.getUniqueId(),p.getName(),held.asOne(),1,1);shops.put(sk,s);refreshSign(s);}
             }
-            msg(p,"Shop created. Set its price with /sign_shop price <amount> and bundle with /sign_shop amount <n>.");
+            msg(p,"Shop created. Set its price with /sign_shop price <amount> and bundle with /sign_shop amount <n>.", "messages.custom.shop_created_set_its_price_with_sign_shop_price_and_bun");
         }catch(Exception e){msg(p,"Could not create shop: "+e.getMessage());getLogger().warning(e.toString());}
     }
     private int shopLimit(Player p) {
@@ -284,26 +290,26 @@ public final class SignShopPlugin extends JavaPlugin implements Listener, Comman
     private boolean manager(Player p,Shop s) {
         String r=role(s,p.getUniqueId());
         if(p.hasPermission("signshop.admin")||r.equals("OWNER")||r.equals("COOWNER"))return true;
-        msg(p,"Only the shop Owner or Co-Owner can manage it.");return false;
+        msg(p,"Only the shop Owner or Co-Owner can manage it.", "messages.custom.only_the_shop_owner_or_co_owner_can_manage_it");return false;
     }
     private void updatePrice(Player p,String raw) {
         Shop s=targeted(p);if(s==null||!manager(p,s))return;
         try{long n=Long.parseLong(raw),min=getConfig().getLong("shops.price.minimum",1),max=getConfig().getLong("shops.price.maximum",1000000);
-            if(n<min||n>max){msg(p,"Price must be between "+min+" and "+max+".");return;}s.price=n;saveShop(s);refreshSign(s);msg(p,"Shop price updated.");}
-        catch(Exception e){msg(p,"Enter a whole number.");}
+            if(n<min||n>max){msg(p,"Price must be between "+min+" and "+max+".");return;}s.price=n;saveShop(s);refreshSign(s);msg(p,"Shop price updated.", "messages.custom.shop_price_updated");}
+        catch(Exception e){msg(p,"Enter a whole number.", "messages.custom.enter_a_whole_number");}
     }
     private void updateAmount(Player p,String raw) {
         Shop s=targeted(p);if(s==null||!manager(p,s))return;
-        try{int n=Integer.parseInt(raw);if(n<1||n>s.item.getMaxStackSize()){msg(p,"Amount must be between 1 and "+s.item.getMaxStackSize()+".");return;}s.amount=n;saveShop(s);refreshSign(s);msg(p,"Bundle amount updated.");}
-        catch(Exception e){msg(p,"Enter a whole number.");}
+        try{int n=Integer.parseInt(raw);if(n<1||n>s.item.getMaxStackSize()){msg(p,"Amount must be between 1 and "+s.item.getMaxStackSize()+".");return;}s.amount=n;saveShop(s);refreshSign(s);msg(p,"Bundle amount updated.", "messages.custom.bundle_amount_updated");}
+        catch(Exception e){msg(p,"Enter a whole number.", "messages.custom.enter_a_whole_number");}
     }
     private void updateItem(Player p) {
         Shop s=targeted(p);if(s==null||!manager(p,s))return;
-        ItemStack held=p.getInventory().getItemInMainHand();if(held.getType().isAir()){msg(p,"Hold the product item.");return;}
+        ItemStack held=p.getInventory().getItemInMainHand();if(held.getType().isAir()){msg(p,"Hold the product item.", "messages.custom.hold_the_product_item");return;}
         ItemStack previousItem=s.item;int previousAmount=s.amount;
         s.item=held.asOne();s.amount=Math.min(s.amount,s.item.getMaxStackSize());
-        try{saveShop(s);}catch(SQLException ex){s.item=previousItem;s.amount=previousAmount;msg(p,"Database error; product was not changed.");getLogger().warning("Could not update shop product: "+ex.getMessage());return;}
-        refreshSign(s);msg(p,"Shop product updated.");
+        try{saveShop(s);}catch(SQLException ex){s.item=previousItem;s.amount=previousAmount;msg(p,"Database error; product was not changed.", "messages.custom.database_error_product_was_not_changed");getLogger().warning("Could not update shop product: "+ex.getMessage());return;}
+        refreshSign(s);msg(p,"Shop product updated.", "messages.custom.shop_product_updated");
     }
     private void saveShop(Shop s)throws SQLException {
         try(PreparedStatement ps=db.prepareStatement("UPDATE signshop_shops_v2 SET item_data=?,item_type=?,amount=?,price=? WHERE id=?")){
@@ -313,8 +319,8 @@ public final class SignShopPlugin extends JavaPlugin implements Listener, Comman
     private void roleCommand(Player p,String[] a,String role,boolean add) {
         if(a.length!=2){msg(p,"Usage: /sign_shop "+(add?"add":"remove")+role.toLowerCase()+" <player>");return;}
         Shop s=targeted(p);if(s==null)return;
-        if(!p.hasPermission("signshop.admin")&&!s.owner.equals(p.getUniqueId())){msg(p,"Only the Owner can manage the team.");return;}
-        OfflinePlayer target=Bukkit.getOfflinePlayer(a[1]);if(target.getUniqueId().equals(s.owner)){msg(p,"Owner cannot be added as a team member.");return;}
+        if(!p.hasPermission("signshop.admin")&&!s.owner.equals(p.getUniqueId())){msg(p,"Only the Owner can manage the team.", "messages.custom.only_the_owner_can_manage_the_team");return;}
+        OfflinePlayer target=Bukkit.getOfflinePlayer(a[1]);if(target.getUniqueId().equals(s.owner)){msg(p,"Owner cannot be added as a team member.", "messages.custom.owner_cannot_be_added_as_a_team_member");return;}
         try(PreparedStatement ps=db.prepareStatement(add?
                 "INSERT INTO signshop_roles_v2(shop_id,player_uuid,player_name,role_name) VALUES(?,?,?,?) ON DUPLICATE KEY UPDATE player_name=VALUES(player_name),role_name=VALUES(role_name)":
                 "DELETE FROM signshop_roles_v2 WHERE shop_id=? AND player_uuid=?")){
@@ -324,9 +330,9 @@ public final class SignShopPlugin extends JavaPlugin implements Listener, Comman
         }catch(Exception e){msg(p,"Database error: "+e.getMessage());}
     }
     private void transfer(Player p,String[] a) {
-        if(a.length!=2){msg(p,"Usage: /sign_shop transfer <player>");return;}
+        if(a.length!=2){msg(p,"Usage: /sign_shop transfer <player>", "messages.custom.usage_sign_shop_transfer");return;}
         Shop s=targeted(p);if(s==null)return;
-        if(!p.hasPermission("signshop.admin")&&!s.owner.equals(p.getUniqueId())){msg(p,"Only the Owner can transfer this shop.");return;}
+        if(!p.hasPermission("signshop.admin")&&!s.owner.equals(p.getUniqueId())){msg(p,"Only the Owner can transfer this shop.", "messages.custom.only_the_owner_can_transfer_this_shop");return;}
         OfflinePlayer target=Bukkit.getOfflinePlayer(a[1]);
         try{
             db.setAutoCommit(false);
@@ -339,8 +345,8 @@ public final class SignShopPlugin extends JavaPlugin implements Listener, Comman
     }
     private void delete(Player p) {
         Shop s=targeted(p);if(s==null)return;
-        if(!p.hasPermission("signshop.admin")&&!s.owner.equals(p.getUniqueId())){msg(p,"Only the Owner can delete this shop.");return;}
-        removeShop(s,true);msg(p,"Shop deleted. Container and its contents were kept.");
+        if(!p.hasPermission("signshop.admin")&&!s.owner.equals(p.getUniqueId())){msg(p,"Only the Owner can delete this shop.", "messages.custom.only_the_owner_can_delete_this_shop");return;}
+        removeShop(s,true);msg(p,"Shop deleted. Container and its contents were kept.", "messages.custom.shop_deleted_container_and_its_contents_were_kept");
     }
     private void removeShop(Shop s,boolean removeSign) {
         removeHologram(s);
@@ -438,19 +444,19 @@ public final class SignShopPlugin extends JavaPlugin implements Listener, Comman
     private void removeHologramType(Shop s,String type){for(org.bukkit.entity.Entity entity:hologramEntities(s))if(tagged(entity,s,type))entity.remove();}
     private void removeHologram(Shop s){for(org.bukkit.entity.Entity entity:hologramEntities(s))entity.remove();}
     private void reloadPluginConfig(Player p){
-        if(!p.hasPermission("signshop.admin")){msg(p,"You do not have permission.");return;}
-        reloadConfig();cooldownSeconds=getConfig().getLong("shops.cooldown.seconds",0);
+        if(!p.hasPermission("signshop.admin")){msg(p,"You do not have permission.", "messages.custom.you_do_not_have_permission");return;}
+        reloadConfig();getConfig().options().copyDefaults(true);saveConfig();cooldownSeconds=getConfig().getLong("shops.cooldown.seconds",0);
         for(Shop shop:shops.values())refreshVisuals(shop);
         msg(p,color(getConfig().getString("messages.reload-success","&aSignShop configuration reloaded.")));
     }
     private void hologramCommand(Player p,String[] a){
-        if(a.length!=2||!(a[1].equalsIgnoreCase("on")||a[1].equalsIgnoreCase("off"))){msg(p,"Usage: /ss hologram <on|off>");return;}
-        Shop shop=targeted(p);if(shop==null){msg(p,"Look at the sign of the shop you want to change.");return;}
-        if(!p.hasPermission("signshop.admin")&&!shop.owner.equals(p.getUniqueId())){msg(p,"Only the shop Owner or an admin can change its hologram.");return;}
+        if(a.length!=2||!(a[1].equalsIgnoreCase("on")||a[1].equalsIgnoreCase("off"))){msg(p,"Usage: /ss hologram <on|off>", "messages.custom.usage_ss_hologram");return;}
+        Shop shop=targeted(p);if(shop==null){msg(p,"Look at the sign of the shop you want to change.", "messages.custom.look_at_the_sign_of_the_shop_you_want_to_change");return;}
+        if(!p.hasPermission("signshop.admin")&&!shop.owner.equals(p.getUniqueId())){msg(p,"Only the shop Owner or an admin can change its hologram.", "messages.custom.only_the_shop_owner_or_an_admin_can_change_its_hologram");return;}
         boolean enabled=a[1].equalsIgnoreCase("on");shop.hologramEnabled=enabled;
         try(PreparedStatement ps=db.prepareStatement("INSERT INTO signshop_holograms_v1(shop_id,enabled) VALUES(?,?) ON DUPLICATE KEY UPDATE enabled=VALUES(enabled)")){
             ps.setLong(1,shop.id);ps.setBoolean(2,enabled);ps.executeUpdate();
-        }catch(SQLException ex){shop.hologramEnabled=!enabled;msg(p,"Could not save hologram setting.");return;}
+        }catch(SQLException ex){shop.hologramEnabled=!enabled;msg(p,"Could not save hologram setting.", "messages.custom.could_not_save_hologram_setting");return;}
         if(enabled)refreshHologram(shop);else removeHologramType(shop,"price");
         msg(p,color(getConfig().getString(enabled?"messages.hologram-enabled":"messages.hologram-disabled",enabled?"&aHologram enabled.":"&cHologram disabled.")));
     }
@@ -473,40 +479,40 @@ public final class SignShopPlugin extends JavaPlugin implements Listener, Comman
             e.setCancelled(true);purchase(p,signShop);return;
         }
         Shop chestShop=byContainer(b);
-        if(chestShop!=null&&!p.hasPermission("signshop.admin")&&role(chestShop,p.getUniqueId()).equals("NONE")){e.setCancelled(true);msg(p,"This shop container is protected.");}
+        if(chestShop!=null&&!p.hasPermission("signshop.admin")&&role(chestShop,p.getUniqueId()).equals("NONE")){e.setCancelled(true);msg(p,"This shop container is protected.", "messages.custom.this_shop_container_is_protected");}
     }
     private void purchase(Player buyer,Shop s) {
         // Administrators may purchase from any shop, including one they own or manage.
         if(!buyer.hasPermission("signshop.admin")) {
             String buyerRole=role(s,buyer.getUniqueId());
             if(buyerRole.equals("OWNER")||buyerRole.equals("COOWNER")||buyerRole.equals("MEMBER")) {
-                msg(buyer,"Your shop team cannot buy from this shop.");
+                msg(buyer,"Your shop team cannot buy from this shop.", "messages.custom.your_shop_team_cannot_buy_from_this_shop");
                 return;
             }
         }
-        if(vaultEconomy==null){hookVault();if(vaultEconomy==null){msg(buyer,"Vault economy provider is unavailable.");return;}}
+        if(vaultEconomy==null){hookVault();if(vaultEconomy==null){msg(buyer,"Vault economy provider is unavailable.", "messages.custom.vault_economy_provider_is_unavailable");return;}}
         String cd=String.valueOf(s.id);long now=System.currentTimeMillis();
-        if(cooldownSeconds>0&&cooldowns.getOrDefault(cd,0L)>now){msg(buyer,"This shop is on cooldown.");return;}
-        Location cl=loc(s,false);if(cl==null||!(cl.getBlock().getState() instanceof Container container)){msg(buyer,"Shop container is unavailable.");return;}
+        if(cooldownSeconds>0&&cooldowns.getOrDefault(cd,0L)>now){msg(buyer,"This shop is on cooldown.", "messages.custom.this_shop_is_on_cooldown");return;}
+        Location cl=loc(s,false);if(cl==null||!(cl.getBlock().getState() instanceof Container container)){msg(buyer,"Shop container is unavailable.", "messages.custom.shop_container_is_unavailable");return;}
         Inventory inv=container.getInventory();
         int remaining=s.amount;
         for(ItemStack it:inv.getContents())if(it!=null&&it.isSimilar(s.item))remaining-=it.getAmount();
-        if(remaining>0){msg(buyer,"Not enough stock for one full bundle.");return;}
+        if(remaining>0){msg(buyer,"Not enough stock for one full bundle.", "messages.custom.not_enough_stock_for_one_full_bundle");return;}
         Inventory simulated=Bukkit.createInventory(null,inv.getSize());
         simulated.setContents(cloneContents(inv.getContents()));
         removeItems(simulated,s.item,s.amount);
         ItemStack diamonds=new ItemStack(Material.DIAMOND,(int)Math.min(Integer.MAX_VALUE,s.price));
-        if(s.price>Integer.MAX_VALUE){msg(buyer,"Price is too high for physical Diamond payout.");return;}
+        if(s.price>Integer.MAX_VALUE){msg(buyer,"Price is too high for physical Diamond payout.", "messages.custom.price_is_too_high_for_physical_diamond_payout");return;}
         Map<Integer,ItemStack> overflow=simulated.addItem(diamonds);
-        if(!overflow.isEmpty()){msg(buyer,"Shop chest has no room for the Diamond payment. Purchase cancelled.");return;}
-        if(!vaultHas(buyer,s.price)){msg(buyer,"You do not have enough virtual Diamonds.");return;}
+        if(!overflow.isEmpty()){msg(buyer,"Shop chest has no room for the Diamond payment. Purchase cancelled.", "messages.custom.shop_chest_has_no_room_for_the_diamond_payment_purchase");return;}
+        if(!vaultHas(buyer,s.price)){msg(buyer,"You do not have enough virtual Diamonds.", "messages.custom.you_do_not_have_enough_virtual_diamonds");return;}
         ItemStack[] originalContents=cloneContents(inv.getContents());
         long transactionId;
         try(PreparedStatement ps=db.prepareStatement("INSERT INTO signshop_transactions_v2(shop_id,buyer_uuid,buyer_name,owner_uuid,owner_name,item_type,quantity,price,item_data) VALUES(?,?,?,?,?,?,?,?,?)",Statement.RETURN_GENERATED_KEYS)){
             ps.setLong(1,s.id);ps.setString(2,buyer.getUniqueId().toString());ps.setString(3,buyer.getName());ps.setString(4,s.owner.toString());ps.setString(5,s.ownerName);ps.setString(6,s.item.getType().name());ps.setInt(7,s.amount);ps.setLong(8,s.price);ps.setString(9,encodeItem(s.item.clone()));ps.executeUpdate();
             try(ResultSet keys=ps.getGeneratedKeys()){if(!keys.next())throw new SQLException("No transaction id returned");transactionId=keys.getLong(1);}
-        }catch(Exception ex){msg(buyer,"Could not record this purchase. Nothing was charged.");getLogger().severe("Transaction logging failed: "+ex.getMessage());return;}
-        if(!vaultWithdraw(buyer,s.price)){deleteTransaction(transactionId);msg(buyer,"Payment failed. No items were changed.");return;}
+        }catch(Exception ex){msg(buyer,"Could not record this purchase. Nothing was charged.", "messages.custom.could_not_record_this_purchase_nothing_was_charged");getLogger().severe("Transaction logging failed: "+ex.getMessage());return;}
+        if(!vaultWithdraw(buyer,s.price)){deleteTransaction(transactionId);msg(buyer,"Payment failed. No items were changed.", "messages.custom.payment_failed_no_items_were_changed");return;}
         try {
             inv.setContents(cloneContents(simulated.getContents()));
             Map<Integer,ItemStack> buyerOverflow=buyer.getInventory().addItem(bundle(s.item,s.amount));
@@ -517,7 +523,7 @@ public final class SignShopPlugin extends JavaPlugin implements Listener, Comman
             inv.setContents(originalContents);
             vaultDeposit(buyer,s.price);
             deleteTransaction(transactionId);
-            msg(buyer,"Purchase failed and your virtual Diamonds were refunded. Contact staff if anything looks wrong.");
+            msg(buyer,"Purchase failed and your virtual Diamonds were refunded. Contact staff if anything looks wrong.", "messages.custom.purchase_failed_and_your_virtual_diamonds_were_refunded");
             getLogger().severe("Purchase mutation failed; attempted rollback: "+ex.getMessage());
         }
     }
@@ -549,18 +555,18 @@ public final class SignShopPlugin extends JavaPlugin implements Listener, Comman
     }
     @EventHandler public void explosions(EntityExplodeEvent e){e.blockList().removeIf(b->bySign(b)!=null||byContainer(b)!=null);}
     private void admin(Player p,String[] a) {
-        if(!p.hasPermission("signshop.admin")){msg(p,"You do not have permission.");return;}
+        if(!p.hasPermission("signshop.admin")){msg(p,"You do not have permission.", "messages.custom.you_do_not_have_permission");return;}
         if(a.length==0){adminHelp(p);return;}
         try {
             switch(a[0].toLowerCase(Locale.ROOT)){
                 case "cooldown"->{if(a.length!=2)break;cooldownSeconds=Math.max(0,Long.parseLong(a[1]));getConfig().set("shops.cooldown.seconds",cooldownSeconds);saveConfig();msg(p,"Shared per-shop cooldown set to "+cooldownSeconds+" seconds.");}
-                case "price"->{if(a.length!=3)break;long min=Long.parseLong(a[1]),max=Long.parseLong(a[2]);if(min<1||max<min)break;getConfig().set("shops.price.minimum",min);getConfig().set("shops.price.maximum",max);saveConfig();msg(p,"Global price range updated.");}
-                case "delete"->{if(a.length!=2)break;long id=Long.parseLong(a[1]);Shop s=shops.values().stream().filter(x->x.id==id).findFirst().orElse(null);if(s==null){msg(p,"Shop ID not found.");break;}removeShop(s,true);msg(p,"Shop #"+id+" deleted.");}
+                case "price"->{if(a.length!=3)break;long min=Long.parseLong(a[1]),max=Long.parseLong(a[2]);if(min<1||max<min)break;getConfig().set("shops.price.minimum",min);getConfig().set("shops.price.maximum",max);saveConfig();msg(p,"Global price range updated.", "messages.custom.global_price_range_updated");}
+                case "delete"->{if(a.length!=2)break;long id=Long.parseLong(a[1]);Shop s=shops.values().stream().filter(x->x.id==id).findFirst().orElse(null);if(s==null){msg(p,"Shop ID not found.", "messages.custom.shop_id_not_found");break;}removeShop(s,true);msg(p,"Shop #"+id+" deleted.");}
                 case "stats"->stats(p,a,false);
                 case "history"->stats(p,a,true);
                 default->adminHelp(p);
             }
-        }catch(Exception ex){msg(p,"Invalid arguments. Use /sign_shop admin.");}
+        }catch(Exception ex){msg(p,"Invalid arguments. Use /sign_shop admin.", "messages.custom.invalid_arguments_use_sign_shop_admin");}
     }
     private String formatHistoryDate(Timestamp timestamp) {
         if(timestamp==null)return "";
@@ -571,7 +577,7 @@ public final class SignShopPlugin extends JavaPlugin implements Listener, Comman
         if(a.length<2||(!history&&a.length!=2)||a.length>3){msg(p,"Usage: /ss admin "+(history?"history":"stats")+" <player>"+(history?" [page]":""));return;}
         OfflinePlayer target=Bukkit.getOfflinePlayer(a[1]);
         if(!history){try(PreparedStatement ps=db.prepareStatement("SELECT COUNT(*) c,COALESCE(SUM(price),0) total,COALESCE(SUM(quantity),0) items FROM signshop_transactions_v2 WHERE owner_uuid=?")){ps.setString(1,target.getUniqueId().toString());try(ResultSet rs=ps.executeQuery()){if(rs.next())msg(p,a[1]+": sales="+rs.getLong("c")+", Diamonds="+rs.getLong("total")+", items="+rs.getLong("items"));}}return;}
-        int page=1;try{if(a.length==3)page=Math.max(1,Integer.parseInt(a[2]));}catch(NumberFormatException ex){msg(p,"Page must be a positive number.");return;}
+        int page=1;try{if(a.length==3)page=Math.max(1,Integer.parseInt(a[2]));}catch(NumberFormatException ex){msg(p,"Page must be a positive number.", "messages.custom.page_must_be_a_positive_number");return;}
         int pageSize=Math.max(1,Math.min(50,getConfig().getInt("history.page-size",8)));String uuid=target.getUniqueId().toString();long total=0;
         try(PreparedStatement count=db.prepareStatement("SELECT COUNT(*) FROM signshop_transactions_v2 WHERE owner_uuid=? OR buyer_uuid=?")){count.setString(1,uuid);count.setString(2,uuid);try(ResultSet rs=count.executeQuery()){if(rs.next())total=rs.getLong(1);}}
         int pages=Math.max(1,(int)Math.ceil((double)total/pageSize));if(page>pages)page=pages;
