@@ -26,6 +26,8 @@ import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.inventory.*;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.plugin.java.JavaPlugin;
+import org.bukkit.configuration.file.YamlConfiguration;
+import java.io.File;
 
 import java.lang.reflect.Method;
 import java.sql.*;
@@ -447,7 +449,22 @@ public final class SignShopPlugin extends JavaPlugin implements Listener, Comman
     private void removeHologram(Shop s){for(org.bukkit.entity.Entity entity:hologramEntities(s))entity.remove();}
     private void reloadPluginConfig(Player p){
         if(!p.hasPermission("signshop.admin")){msg(p,"You do not have permission.", "messages.custom.you_do_not_have_permission");return;}
-        reloadConfig();getConfig().options().copyDefaults(true);saveConfig();cooldownSeconds=getConfig().getLong("shops.cooldown.seconds",0);
+        // Validate the file before replacing the active configuration. Bukkit's normal
+        // reload can otherwise fall back to an empty config after a YAML syntax error.
+        File configFile = new File(getDataFolder(), "config.yml");
+        try {
+            YamlConfiguration validation = new YamlConfiguration();
+            validation.load(configFile);
+        } catch (Exception ex) {
+            getLogger().warning("Config reload rejected; keeping the previous settings. " + ex.getMessage());
+            msg(p, "Invalid config.yml. Previous settings are still active. Check YAML syntax and quote text containing '&' or ':' .", "messages.custom.config-invalid");
+            return;
+        }
+        reloadConfig();
+        // Defaults are available in memory, but do not save here: /ss reload must
+        // never rewrite the user's file or replace their password/custom formatting.
+        getConfig().options().copyDefaults(true);
+        cooldownSeconds=getConfig().getLong("shops.cooldown.seconds",0);
         for(Shop shop:shops.values())refreshVisuals(shop);
         msg(p,color(getConfig().getString("messages.reload-success","&aSignShop configuration reloaded.")));
     }
