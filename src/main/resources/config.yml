@@ -48,6 +48,8 @@ hologram:
   price:
     enabled: true
     height: 1.65
+    # Text size multiplier: 1.0 is the default size; 0.75 is 75%.
+    scale: 0.75
     color: "<gradient:#f472b6:#a78bfa:#38bdf8>"
     format: "<bold>{price} Diamonds</bold> <dark_gray>◆</dark_gray> <white>{amount} per bundle</white>"
     shadow: true
