@@ -184,6 +184,7 @@ messages:
     shop_id_not_found: "Shop ID not found."
     invalid_arguments_use_sign_shop_admin: "Invalid arguments. Use /sign_shop admin."
     page_must_be_a_positive_number: "Page must be a positive number."
+    config-invalid: "<red>Invalid config.yml. Previous settings are still active. Check YAML syntax and quote text containing & or :.</red>"
   # Dynamic templates below also accept the documented placeholders.
     shop-limit-reached: "<red>Your shop limit is <white>{limit}</white>.</red>"
     shop-create-failed: "<red>Could not create shop: <gray>{error}</gray></red>"
