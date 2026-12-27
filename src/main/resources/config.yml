@@ -20,12 +20,12 @@ shops:
 
 # Physical sign text. Supports MiniMessage, legacy & / § codes, and both common HEX formats.
 sign:
-  available-text: "<gradient:#34d399:#a3e635><bold>AVAILABLE</bold></gradient>"
-  unavailable-text: "<gradient:#fb7185:#ef4444><bold>OUT OF STOCK</bold></gradient>"
-  owner-format: "<gradient:#f0abfc:#c084fc>{owner}</gradient>"
-  item-format: "<gradient:#38bdf8:#818cf8>{item}</gradient> <dark_gray>×</dark_gray><white>{amount}</white>"
-  price-color: "<gradient:#fbbf24:#fb923c>"
-  price-format: "<bold>{price} Diamonds</bold>"
+  available-text: "&a&lAVAILABLE"
+  unavailable-text: "&c&lOUT OF STOCK"
+  owner-format: "&f{owner}"
+  item-format: "&b{item} &7x&f{amount}"
+  price-color: "&6"
+  price-format: "{price} Diamonds"
   customization:
     enabled: true
     allow-dye: true
