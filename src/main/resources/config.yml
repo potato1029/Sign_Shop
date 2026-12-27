@@ -4,14 +4,18 @@ database:
   name: realsmp
   username: realsmp
   password: "CHANGE_ME"
+  # Enable TLS for the MariaDB connection when your database requires it.
+  use-ssl: false
 
 # General shop rules
 shops:
+  # Maximum number of shops per player unless a LuckPerms limit permission overrides it.
   default-limit: 3
   price:
     minimum: 1
     maximum: 1000000
   cooldown:
+    # 0 disables the shared per-shop cooldown.
     seconds: 0
 
 # Physical sign text. Supports MiniMessage, legacy & / § codes, and both common HEX formats.
@@ -136,6 +140,7 @@ messages:
     - "<gradient:#c084fc:#f0abfc><bold>ENCHANTMENTS</bold></gradient> <light_purple>{enchants}</light_purple>"
     - "<dark_gray>━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━</dark_gray>"
 
+  # Database and gameplay settings are grouped above.
   # Every fixed player-facing message can be customized here.
   # These keys override the corresponding built-in messages without editing Java.
   custom:
@@ -179,3 +184,22 @@ messages:
     shop_id_not_found: "Shop ID not found."
     invalid_arguments_use_sign_shop_admin: "Invalid arguments. Use /sign_shop admin."
     page_must_be_a_positive_number: "Page must be a positive number."
+  # Additional dynamic message templates. Placeholders are replaced automatically.
+  # You can change the wording, colors, gradients and formatting of each message.
+  custom:
+    shop-limit-reached: "<red>Your shop limit is <white>{limit}</white>.</red>"
+    shop-create-failed: "<red>Could not create shop: <gray>{error}</gray></red>"
+    price-out-of-range: "<red>Price must be between <white>{min}</white> and <white>{max}</white>.</red>"
+    amount-out-of-range: "<red>Amount must be between <white>1</white> and <white>{max}</white>.</red>"
+    role-command-usage: "<gray>Usage: <white>{usage}</white></gray>"
+    team-player-added: "<green>Added <white>{player}</white> as <light_purple>{role}</light_purple>.</green>"
+    team-player-removed: "<yellow>Removed <white>{player}</white> from the team.</yellow>"
+    database-error: "<red>Database error: <gray>{error}</gray></red>"
+    ownership-transferred: "<green>Shop ownership transferred to <white>{player}</white>.</green>"
+    transfer-failed: "<red>Transfer failed: <gray>{error}</gray></red>"
+    purchase-success: "<gradient:#34d399:#a3e635><bold>Purchase complete!</bold></gradient> <white>{amount}x {item}</white> <gray>for</gray> <gold><bold>{price} Diamonds</bold></gold><newline><gray>Physical Diamonds were deposited into the shop chest.</gray>"
+    cooldown-updated: "<green>Shared shop cooldown set to <white>{seconds}</white> seconds.</green>"
+    shop-deleted: "<green>Shop <white>#{shop_id}</white> deleted.</green>"
+    admin-player-command-usage: "<gray>Usage: <white>/ss admin {action} <player> [page]</white></gray>"
+    player-sales-stats: "<gradient:#ff65d4:#b58cff><bold>SALES STATISTICS</bold></gradient><newline><gray>Player:</gray> <white>{player}</white><newline><gray>Transactions:</gray> <aqua>{sales}</aqua><newline><gray>Revenue:</gray> <gold>{diamonds} Diamonds</gold><newline><gray>Items sold:</gray> <white>{items}</white>"
+
