@@ -416,6 +416,12 @@ public final class SignShopPlugin extends JavaPlugin implements Listener, Comman
         }
         if(changed)sign.update(true,false);
     }
+    private void applyPriceHologramScale(TextDisplay display){
+        float scale=(float)getConfig().getDouble("hologram.price.scale",0.75);
+        scale=Math.max(0.1f,Math.min(2.0f,scale));
+        display.setTransformation(new Transformation(new org.joml.Vector3f(),new org.joml.Quaternionf(),new org.joml.Vector3f(scale,scale,scale),new org.joml.Quaternionf()));
+    }
+
     private void refreshHologram(Shop s){
         if(!getConfig().getBoolean("hologram.enabled",true)){removeHologram(s);return;}
         Location base=loc(s,false);if(base==null)return;World world=base.getWorld();
@@ -429,8 +435,8 @@ public final class SignShopPlugin extends JavaPlugin implements Listener, Comman
             else{itemDisplay.setItemStack(s.item.clone());float scale=(float)getConfig().getDouble("hologram.item.scale",0.65);itemDisplay.setTransformation(new Transformation(new org.joml.Vector3f(),new org.joml.Quaternionf(),new org.joml.Vector3f(scale,scale,scale),new org.joml.Quaternionf()));itemDisplay.setRotation((float)getConfig().getDouble("hologram.fixed-yaw",0.0),0f);if(itemDisplay.getLocation().distanceSquared(itemAt)>0.01)itemDisplay.teleport(itemAt);}
         }
         if(!showPrice){if(priceDisplay!=null)priceDisplay.remove();return;}
-        if(priceDisplay==null)priceDisplay=world.spawn(priceAt,TextDisplay.class,d->{d.getPersistentDataContainer().set(idKey,org.bukkit.persistence.PersistentDataType.LONG,s.id);d.getPersistentDataContainer().set(typeKey,org.bukkit.persistence.PersistentDataType.STRING,"price");d.setBillboard(Display.Billboard.FIXED);d.setRotation((float)getConfig().getDouble("hologram.fixed-yaw",0.0),0f);d.setAlignment(TextDisplay.TextAlignment.CENTER);d.setSeeThrough(getConfig().getBoolean("hologram.price.see-through",false));d.setShadowed(getConfig().getBoolean("hologram.price.shadow",true));d.setDefaultBackground(false);d.setPersistent(true);d.setInvulnerable(true);d.setGravity(false);d.setViewRange((float)getConfig().getDouble("hologram.view-range",1.0));d.setVisibleByDefault(false);d.text(messageComponent(hologramText(s)));});
-        else{priceDisplay.text(messageComponent(hologramText(s)));priceDisplay.setRotation((float)getConfig().getDouble("hologram.fixed-yaw",0.0),0f);if(priceDisplay.getLocation().distanceSquared(priceAt)>0.01)priceDisplay.teleport(priceAt);}
+        if(priceDisplay==null)priceDisplay=world.spawn(priceAt,TextDisplay.class,d->{d.getPersistentDataContainer().set(idKey,org.bukkit.persistence.PersistentDataType.LONG,s.id);d.getPersistentDataContainer().set(typeKey,org.bukkit.persistence.PersistentDataType.STRING,"price");d.setBillboard(Display.Billboard.FIXED);d.setRotation((float)getConfig().getDouble("hologram.fixed-yaw",0.0),0f);d.setAlignment(TextDisplay.TextAlignment.CENTER);d.setSeeThrough(getConfig().getBoolean("hologram.price.see-through",false));d.setShadowed(getConfig().getBoolean("hologram.price.shadow",true));d.setDefaultBackground(false);d.setPersistent(true);d.setInvulnerable(true);d.setGravity(false);d.setViewRange((float)getConfig().getDouble("hologram.view-range",1.0));d.setVisibleByDefault(false);applyPriceHologramScale(d);d.text(messageComponent(hologramText(s)));});
+        else{applyPriceHologramScale(priceDisplay);priceDisplay.text(messageComponent(hologramText(s)));priceDisplay.setRotation((float)getConfig().getDouble("hologram.fixed-yaw",0.0),0f);if(priceDisplay.getLocation().distanceSquared(priceAt)>0.01)priceDisplay.teleport(priceAt);}
     }
     private boolean canSeeHologram(Player player,Location target){
         Location eye=player.getEyeLocation();double distance=eye.distance(target);
